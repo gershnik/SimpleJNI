@@ -142,6 +142,17 @@ public class TestSimpleJNI  {
     private static native String[] doTestObjectArray(String[] array);
 
     @CalledByNative
+    private static void testPrimitiveArrayOfArrays()
+    {
+        int[][] array = {{ 1, 2, 3, 4, 5 }, {6}, {7, 8}};
+        char[][] res = doTestPrimitiveArrayOfArrays(array);
+        assertArrayEquals(array, new int[][] {{8, 7}, {6}, {5, 4, 3, 2, 1}});
+        assertArrayEquals(res, new char[][] {{'a'}, {'b'}});
+    }
+
+    private static native char[][] doTestPrimitiveArrayOfArrays(int[][] array);
+
+    @CalledByNative
     private static void testDirectBuffer()
     {
         ByteBuffer buffer = ByteBuffer.allocateDirect(5);

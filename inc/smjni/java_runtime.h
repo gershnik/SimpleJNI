@@ -93,7 +93,7 @@ namespace smjni
             if (!ret)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::class_name());
+                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
             }
             return ret;
         }
@@ -118,7 +118,7 @@ namespace smjni
             if (!ret)
             {
                 env->ExceptionClear();
-                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::class_name());
+                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
             }
             return ret;
         }  
@@ -126,9 +126,7 @@ namespace smjni
         template<typename T> 
         static local_java_ref<jclass> do_find(JNIEnv * jenv)
         {
-            using internal::string_array, internal::transform;
-            static const auto name = transform(string_array(java_type_traits<T>::class_name()),
-                                               [](char c) {return (c != '.' ? c : '/');});
+            static const auto name = java_type_traits<T>::find_name();
             return jattach(jenv, jenv->FindClass(name.c_str()));
         }
     private:

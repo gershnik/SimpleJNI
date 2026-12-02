@@ -70,20 +70,6 @@ namespace smjni
     SMJNI_FORCE_INLINE void return_value_from_java(JNIEnv * env, VoidResult val) noexcept
         { }
 
-    template<size_t N>
-    constexpr inline decltype(auto) object_signature_from_name(const char (&name)[N])
-    {
-        using internal::string_array;
-        return string_array("L") + transform(string_array(name), [](char c) {return (c != '.' ? c : '/');}) + string_array(";");
-    }
-
-    template<size_t N>
-    constexpr inline decltype(auto) array_signature_from_name(const char (&name)[N])
-    {
-        using internal::string_array;
-        return string_array("[") + object_signature_from_name(name);
-    }
-    
 
     template<typename T>
     class java_type_traits;
@@ -309,12 +295,16 @@ namespace smjni
         public:\
             static constexpr decltype(auto) signature() \
             {\
-                return object_signature_from_name(name); \
+                using internal::string_array;\
+                return string_array("L") + \
+                        transform(string_array(name), [](char c) {return (c != '.' ? c : '/');}) + \
+                        string_array(";");\
             }\
             \
-            static constexpr decltype(auto) class_name() \
+            static constexpr decltype(auto) find_name() \
             {\
-                return name;\
+                using internal::string_array;\
+                return transform(string_array(name), [](char c) {return (c != '.' ? c : '/');}); \
             }\
         };\
     }
@@ -336,6 +326,10 @@ HANDLE_OBJECT_JAVA_TYPE(jclass,      "java.lang.Class");
             static constexpr decltype(auto) signature() \
             {\
                 return internal::string_array(sig); \
+            }\
+            static constexpr decltype(auto) find_name() \
+            {\
+                return signature();\
             }\
             static void release_array_elements(JNIEnv * env, jtype##Array ar, jtype * data, jint flags)\
             {\
@@ -375,7 +369,12 @@ HANDLE_PRIMITIVE_ARRAY_JAVA_TYPE(jdouble,     Double,     "[D");
             \
             static constexpr decltype(auto) signature() \
             {\
-                return array_signature_from_name(java_type_traits<jtype>::class_name()); \
+                using internal::string_array;\
+                return string_array("[") + java_type_traits<jtype>::signature();\
+            }\
+            static constexpr decltype(auto) find_name() \
+            {\
+                return signature();\
             }\
         };\
         template<>\

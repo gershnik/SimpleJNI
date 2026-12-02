@@ -225,6 +225,39 @@ jstringArray JNICALL TestSimpleJNI::doTestObjectArray(JNIEnv * env, jclass, jstr
     return nullptr;
 }
 
+TEST_CASE( "testPrimitiveArrayOfArrays" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+    CHECK_NOTHROW(java_classes::get<TestSimpleJNI>().testPrimitiveArrayOfArrays(env));
+}
+
+jcharArrayArray JNICALL TestSimpleJNI::doTestPrimitiveArrayOfArrays(JNIEnv * env, jclass, jintArrayArray array)
+{
+    NATIVE_PROLOG
+
+        java_array_access access(env, array);
+        CHECK(3 == access.size());
+        for(local_java_ref<jintArray> item: access) {
+            java_array_access item_access(env, item);
+            std::reverse(item_access.begin(), item_access.end());
+            item_access.commit(true);
+        }
+        std::reverse(access.begin(), access.end());
+
+        auto chararr_class = java_class<jcharArray>(env, [] (JNIEnv * env) { return java_runtime::get_class<jcharArray>(env); });
+        
+        auto ret = java_array_create<jcharArray>(env, chararr_class, 2);
+        java_array_access ret_access(env, ret);
+        std::vector<jchar> res = {u'a', u'b'};
+        ret_access[0] = java_array_create<jchar>(env, res.begin(), res.begin() + 1);
+        ret_access[1] = java_array_create<jchar>(env, res.begin() + 1, res.end());
+
+        return ret.release();
+
+    NATIVE_EPILOG
+    return nullptr;
+}
+
 TEST_CASE( "testDirectBuffer" )
 {
     JNIEnv * env = jni_provider::get_jni();
