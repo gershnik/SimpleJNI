@@ -15,23 +15,7 @@
 # limitations under the License.
 #
 
-cmake_minimum_required(VERSION 3.10)
-
-cmake_policy(SET CMP0076 NEW)  # target_sources() command converts relative paths to absolute
-
-if(CMAKE_VERSION VERSION_LESS 3.21)
-  get_property(not_top DIRECTORY PROPERTY PARENT_DIRECTORY)
-  if(NOT not_top)
-    set(PROJECT_IS_TOP_LEVEL true)
-  endif()
-endif()
-
-# the following only works in top level so there is no need to check
-# PROJECT_IS_TOP_LEVEL which will not work before project() call anyway
-cmake_policy(SET CMP0091 NEW) # use MSVC_RUNTIME_LIBRARY property
-if (NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-endif()
+cmake_minimum_required(VERSION 3.21)
 
 file(READ VERSION SMJNI_VERSION)
 if (NOT SMJNI_VERSION)
@@ -41,6 +25,10 @@ string(STRIP ${SMJNI_VERSION} SMJNI_VERSION)
 
 project(smjni VERSION ${SMJNI_VERSION} LANGUAGES CXX)
 
+if (PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 option(SMJNI_NO_TESTS "disable test targets" OFF)
 
 if(NOT DEFINED JNI_INCLUDE_DIRS)
@@ -49,6 +37,9 @@ if(NOT DEFINED JNI_INCLUDE_DIRS)
         set(JAVA_AWT_LIBRARY NotNeeded)
         find_package(JNI)
 
+        # FindJNI sets a normal JNI_INCLUDE_DIRS variable that includes the AWT path.
+        # Since CMP0126 a normal variable shadows the cache one so get rid of it.
+        unset(JNI_INCLUDE_DIRS)
         set(JNI_INCLUDE_DIRS ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2} CACHE PATH "JNI include dirs")
     else()
         set(JNI_INCLUDE_DIRS "")
