@@ -134,7 +134,21 @@ namespace conversion_checks
     static_assert(ref_from<auto_java_ref>());
     static_assert(ref_from<local_java_ref>());
     static_assert(ref_from<global_java_ref>());
-    static_assert(ref_from<weak_java_ref>());
+    static_assert(ref_to_ref<local_java_ref, weak_java_ref>() && ref_to_ref<global_java_ref, weak_java_ref>() &&
+                  ref_to_ref<weak_java_ref, weak_java_ref>());
+
+    //
+    // Weak -> auto is forbidden: it would pass a jweak off as a strong reference
+    //
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jBase>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jobject>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jBase>>);
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jobject>>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, const weak_java_ref<jDerived> &>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, weak_java_ref<jDerived>>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jBase> &, const weak_java_ref<jDerived> &>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jBase> &, weak_java_ref<jDerived>>);
 
     //
     // Built-in JNI hierarchy (arrays)

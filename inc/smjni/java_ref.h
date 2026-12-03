@@ -46,6 +46,9 @@ namespace smjni
         typedef Traits traits;
 
         template<typename X>
+        using allow_ctor_from_raw = typename Traits:: template allow_ctor_from_raw<X>;
+
+        template<typename X>
         using allow_conversion_from = typename Traits:: template allow_conversion_from<X>;
     public:
         java_ref() noexcept:
@@ -61,13 +64,13 @@ namespace smjni
         
         
         template<typename X>
-        java_ref(X * ptr, std::enable_if_t<allow_conversion_from<X *>::value &&
+        java_ref(X * ptr, std::enable_if_t<allow_ctor_from_raw<X *>::value &&
                                            is_java_castable_v<X *, T>, void *> = nullptr) noexcept:
             traits(nullptr),
             m_obj(this->new_ref(jstatic_cast<T>(ptr)))
         {}
         template<typename X>
-        explicit java_ref(X * ptr, std::enable_if_t<allow_conversion_from<X *>::value &&
+        explicit java_ref(X * ptr, std::enable_if_t<allow_ctor_from_raw<X *>::value &&
                                                     !is_java_castable_v<X *, T> && 
                                                     is_java_castable_v<T, X *>, void *> = nullptr) noexcept:
             traits(nullptr),
@@ -80,14 +83,17 @@ namespace smjni
         {}
         
         template<typename Y, typename YTraits>
-        java_ref(const java_ref<Y, YTraits> & src, std::enable_if_t<is_java_castable_v<Y, T>, void*> = nullptr) noexcept:
+        java_ref(const java_ref<Y, YTraits> & src, 
+                 std::enable_if_t<is_java_castable_v<Y, T> &&
+                                  allow_conversion_from<YTraits>::value, void*> = nullptr) noexcept:
             traits(src),
             m_obj(this->new_ref(jstatic_cast<T>(src.c_ptr())))
         {}
 
         template<typename Y, typename YTraits>
         explicit java_ref(const java_ref<Y, YTraits> & src, 
-                          std::enable_if_t<!is_java_castable_v<Y, T> && is_java_castable_v<T, Y>, void*> = nullptr) noexcept:
+                          std::enable_if_t<!is_java_castable_v<Y, T> && is_java_castable_v<T, Y> &&
+                                           allow_conversion_from<YTraits>::value, void*> = nullptr) noexcept:
             traits(src),
             m_obj(this->new_ref(jstatic_cast<T>(src.c_ptr())))
         {}
@@ -120,7 +126,7 @@ namespace smjni
             return *this;
         }
         template<typename Y, typename YTraits>
-        std::enable_if_t < is_java_castable_v<Y, T>, 
+        std::enable_if_t < is_java_castable_v<Y, T> && allow_conversion_from<YTraits>::value, 
         java_ref> & operator=(const java_ref<Y, YTraits> & src)
         {
             java_ref(src).swap(*this);
@@ -222,11 +228,16 @@ namespace smjni
         {
         };
 
+        struct weak_ref_traits;
+
         struct auto_ref_traits : public java_ref_traits
         {
             //MSVC needs dependent constant for enable_if
             template<class X>
-            using allow_conversion_from = std::is_same<X, X>; //dependent true
+            using allow_ctor_from_raw = std::is_same<X, X>; //dependent true
+
+            template<class X>
+            using allow_conversion_from = std::integral_constant<bool, !std::is_same<X, weak_ref_traits>::value>;
             
             auto_ref_traits(JNIEnv * env = nullptr) noexcept
             {}
@@ -250,7 +261,10 @@ namespace smjni
         public:
             //MSVC needs dependent constant for enable_if
             template<class X>
-            using allow_conversion_from = std::is_same<X *, class nonexistent>; //dependent false
+            using allow_ctor_from_raw = std::is_same<X *, class nonexistent>; //dependent false
+
+            template<class X>
+            using allow_conversion_from = std::is_same<X, X>; //dependent true
             
             local_ref_traits(JNIEnv * env = nullptr) noexcept : m_env(env)
             {}
@@ -276,7 +290,10 @@ namespace smjni
         {
             //MSVC needs dependent constant for enable_if
             template<class X>
-            using allow_conversion_from = std::is_same<X*, class nonexistent>; //dependent false
+            using allow_ctor_from_raw = std::is_same<X*, class nonexistent>; //dependent false
+
+            template<class X>
+            using allow_conversion_from = std::is_same<X, X>; //dependent true
             
             global_ref_traits(JNIEnv * env = nullptr)
             {}
@@ -299,7 +316,10 @@ namespace smjni
         {
             //MSVC needs dependent constant for enable_if
             template<class X>
-            using allow_conversion_from = std::is_same<X*, class nonexistent>; //dependent false
+            using allow_ctor_from_raw = std::is_same<X*, class nonexistent>; //dependent false
+
+            template<class X>
+            using allow_conversion_from = std::is_same<X, X>; //dependent true
             
             weak_ref_traits(JNIEnv * env = nullptr)
             {}
