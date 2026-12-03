@@ -113,9 +113,10 @@ namespace smjni
         }
         
         template<typename ClassType>
-        return_type call_non_virtual(JNIEnv * jenv, typename java_type_traits<ThisType>::arg_type object,
-                                     const java_class<ClassType> & clazz, 
-                                     typename java_type_traits<ArgType>::arg_type... params) const
+        std::enable_if_t<is_java_castable_v<ThisType, ClassType>,
+        return_type> call_non_virtual(JNIEnv * jenv, typename java_type_traits<ThisType>::arg_type object,
+                                      const java_class<ClassType> & clazz, 
+                                      typename java_type_traits<ArgType>::arg_type... params) const
         {
             auto ret = traits::call_non_virtual_method(jenv,
                                                        argument_to_java(object),
