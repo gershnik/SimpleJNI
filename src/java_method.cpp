@@ -25,7 +25,7 @@ java_method_id_base java_method_id_base::get(JNIEnv * jenv, jclass clazz, const 
     if (!ret)
     {
         java_exception::check(jenv);
-        THROW_JAVA_PROBLEM("Unable to get method %s with signature %s", name, signature);
+        SMJNI_THROW_JAVA_PROBLEM("Unable to get method %s with signature %s", name, signature);
     }
     return ret;
 }
@@ -36,7 +36,7 @@ java_method_id_base java_method_id_base::get_static(JNIEnv * jenv, jclass clazz,
     if (!ret)
     {
         java_exception::check(jenv);
-        THROW_JAVA_PROBLEM("Unable to get static method %s with signature %s", name, signature);
+        SMJNI_THROW_JAVA_PROBLEM("Unable to get static method %s with signature %s", name, signature);
     }
     return ret;
 }

@@ -93,7 +93,7 @@ namespace smjni
             if (!ret)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
+                SMJNI_THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
             }
             return ret;
         }
@@ -118,7 +118,7 @@ namespace smjni
             if (!ret)
             {
                 env->ExceptionClear();
-                THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
+                SMJNI_THROW_JAVA_PROBLEM("failed to locate %s", java_type_traits<T>::find_name().c_str());
             }
             return ret;
         }  

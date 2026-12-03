@@ -128,7 +128,7 @@ namespace smjni
             if (res != 0)
             {
                 java_exception::check(jenv);
-                THROW_JAVA_PROBLEM("unable to register native methods, error %d", res);
+                SMJNI_THROW_JAVA_PROBLEM("unable to register native methods, error %d", res);
             }
         }
         

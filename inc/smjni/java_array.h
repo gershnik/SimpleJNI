@@ -427,7 +427,7 @@ namespace smjni
             if (array && !this->m_data)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot access java array");
+                SMJNI_THROW_JAVA_PROBLEM("cannot access java array");
             }
         }
         
@@ -531,7 +531,7 @@ namespace smjni
         if (!ret)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java array");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java array");
         }
         return jattach(env, ret);
     }   
@@ -544,7 +544,7 @@ namespace smjni
         if (!array)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java array");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java array");
         }
         return jattach(env, array);
     }

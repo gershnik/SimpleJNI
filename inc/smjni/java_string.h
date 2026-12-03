@@ -39,7 +39,7 @@ namespace smjni
         if (!ret)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java string");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java string");
         }
         return jattach(env, ret);
     }
@@ -96,7 +96,7 @@ namespace smjni
         if (ret < 0)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("invalid string size");
+            SMJNI_THROW_JAVA_PROBLEM("invalid string size");
         }
         return ret;
     }
@@ -148,7 +148,7 @@ namespace smjni
             if (!m_data)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot access java string");
+                SMJNI_THROW_JAVA_PROBLEM("cannot access java string");
             }
         }
         java_string_access(const java_string_access &) = delete;

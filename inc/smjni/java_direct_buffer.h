@@ -58,13 +58,13 @@ namespace smjni
             if (!this->m_ptr)
             {
                 java_exception::check(env); 
-                THROW_JAVA_PROBLEM("invalid buffer");
+                SMJNI_THROW_JAVA_PROBLEM("invalid buffer");
             }
             jlong byte_size = env->GetDirectBufferCapacity(obj.c_ptr());
             if (byte_size == -1)
             {
                 java_exception::check(env); 
-                THROW_JAVA_PROBLEM("invalid buffer");
+                SMJNI_THROW_JAVA_PROBLEM("invalid buffer");
             }
             this->m_size = byte_size / jlong(sizeof(T));
         }
@@ -75,7 +75,7 @@ namespace smjni
             if (!ret)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot create java buffer");
+                SMJNI_THROW_JAVA_PROBLEM("cannot create java buffer");
             }
             return jattach(env, jstatic_cast<jByteBuffer>(ret));
         } 

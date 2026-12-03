@@ -33,7 +33,7 @@ namespace smjni
             if (ret != 0)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot push local frame");
+                SMJNI_THROW_JAVA_PROBLEM("cannot push local frame");
             }
             m_pushed = true;
         }
@@ -63,7 +63,7 @@ namespace smjni
         T pop(T obj)
         {
             if (!m_pushed)
-                THROW_JAVA_PROBLEM("frame not pushed");
+                SMJNI_THROW_JAVA_PROBLEM("frame not pushed");
             T ret = static_cast<T>(m_env->PopLocalFrame(obj));
             m_pushed = false;
             return ret;

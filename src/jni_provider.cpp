@@ -52,7 +52,7 @@ void jni_provider::init(JNIEnv * initialEnv)
     JavaVM * vm = nullptr;
     jint res = initialEnv->GetJavaVM(&vm);
     if (res != 0)
-        THROW_JAVA_PROBLEM("failed to obtain Java VM, error %d", res);
+        SMJNI_THROW_JAVA_PROBLEM("failed to obtain Java VM, error %d", res);
     internal::g_provider = new jni_provider(vm);
 }
 
@@ -96,7 +96,7 @@ internal::jni_record::jni_record():
         using env_ret_type = decltype(AttachCurrentThreadAsDaemonOutputTypeDetector(&JavaVM::AttachCurrentThreadAsDaemon));
         jint attach_res = vm->AttachCurrentThreadAsDaemon((env_ret_type)&m_env, &args);
         if (attach_res != JNI_OK)
-            THROW_JAVA_PROBLEM("failed to obtain JNIEnv, error %d and failed to attach Java VM to current thread, error %d", get_res, attach_res);
+            SMJNI_THROW_JAVA_PROBLEM("failed to obtain JNIEnv, error %d and failed to attach Java VM to current thread, error %d", get_res, attach_res);
         m_attached = true;
     } 
 }

@@ -58,7 +58,7 @@ namespace smjni
         {
             jint res = jenv->Throw(jex.c_ptr());
             if (res != 0)
-                THROW_JAVA_PROBLEM("Cannot throw java exception");
+                SMJNI_THROW_JAVA_PROBLEM("Cannot throw java exception");
         }
         
         static void translate(JNIEnv * env, const std::exception & ex);

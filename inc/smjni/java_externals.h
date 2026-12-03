@@ -39,12 +39,12 @@ namespace smjni
     }
 }
 
-#define JAVA_STRINGIZE1(x) #x
-#define JAVA_STRINGIZE(x) JAVA_STRINGIZE1(x)
+#define SMJNI_STRINGIZE1(x) #x
+#define SMJNI_STRINGIZE(x) SMJNI_STRINGIZE1(x)
 
-#define JAVA_FILE_LINE __FILE__ ":" JAVA_STRINGIZE(__LINE__)
+#define SMJNI_FILE_LINE __FILE__ ":" SMJNI_STRINGIZE(__LINE__)
 
-#define THROW_JAVA_PROBLEM(format, ...) ::smjni::internal::do_throw_problem(JAVA_FILE_LINE, format, ##__VA_ARGS__)
+#define SMJNI_THROW_JAVA_PROBLEM(format, ...) ::smjni::internal::do_throw_problem(SMJNI_FILE_LINE, format, ##__VA_ARGS__)
 
 
 #endif
