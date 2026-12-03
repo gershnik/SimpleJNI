@@ -269,6 +269,52 @@ TEST_CASE( "testCallingJava" )
     anotherThread.join();
 }
 
+namespace
+{
+    // java_class<jclass> must be instantiable: its static and instance bind_native
+    // overloads would otherwise collide
+    class ClassOfClass : public java_runtime::simple_java_class<jclass>
+    {
+    public:
+        ClassOfClass(JNIEnv * env):
+            simple_java_class(env),
+            getName(env, *this, "getName")
+        {}
+
+        const java_method<jstring, jclass> getName;
+    };
+
+    jstring JNICALL staticNativeOfClass(JNIEnv *, jclass, jint)
+        { return nullptr; }
+
+    // bind_native must still accept only the exact self type for instance natives
+    template<class Func, class = void>
+    constexpr bool can_bind_native = false;
+    template<class Func>
+    constexpr bool can_bind_native<Func, std::void_t<decltype(java_class<jBase>::bind_native("x", std::declval<Func>()))>> = true;
+
+    static_assert(can_bind_native<void (JNICALL *)(JNIEnv *, jBase, jint)>);
+    static_assert(can_bind_native<void (JNICALL *)(JNIEnv *, jclass, jint)>);
+    static_assert(!can_bind_native<void (JNICALL *)(JNIEnv *, jobject, jint)>);
+    static_assert(!can_bind_native<void (JNICALL *)(JNIEnv *, jDerived, jint)>);
+}
+
+TEST_CASE( "testClassOfClass" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+
+    ClassOfClass cls(env);
+
+    auto name = cls.getName(env, java_runtime::get_class<jstring>(env));
+    CHECK(java_string_to_cpp(env, name) == "java.lang.String");
+
+    // the static overload of bind_native must still be available
+    JNINativeMethod method = ClassOfClass::bind_native("foo", staticNativeOfClass);
+    CHECK(std::string(method.name) == "foo");
+    CHECK(std::string(method.signature) == "(I)Ljava/lang/String;");
+    CHECK((void *)method.fnPtr == (void *)staticNativeOfClass);
+}
+
 
 TEST_CASE( "testPrimitiveArray" )
 {

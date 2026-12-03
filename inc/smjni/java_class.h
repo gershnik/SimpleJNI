@@ -110,8 +110,9 @@ namespace smjni
             return {name_type(name), signature_type(signature), (method_type)func};
         }
 
-        template<typename ReturnType, typename... ArgType>
-        static JNINativeMethod bind_native(const char * name, ReturnType (JNICALL *func)(JNIEnv *, T, ArgType...)) noexcept
+        template<typename ReturnType, typename... ArgType, typename U = T>
+        static std::enable_if_t<!std::is_same_v<U, jclass>,
+        JNINativeMethod> bind_native(const char * name, ReturnType (JNICALL *func)(JNIEnv *, T, ArgType...)) noexcept
         {
             using name_type = decltype(JNINativeMethod::name);
             using signature_type = decltype(JNINativeMethod::signature);
