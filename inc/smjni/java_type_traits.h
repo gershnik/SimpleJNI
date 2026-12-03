@@ -70,18 +70,51 @@ namespace smjni
     SMJNI_FORCE_INLINE void return_value_from_java(JNIEnv * env, VoidResult val) noexcept
         { }
 
+    
+    class java_object_base : public _jobject {};
+    
+    template<typename Elem>
+    class java_array_of : public _jobjectArray {};
 
-    template<typename T>
+    namespace internal
+    {
+        template<typename T> struct java_type_info;
+
+        template<> struct java_type_info<void>
+        {
+            static constexpr bool is_valid = true;
+            static constexpr bool is_array = false;
+        };
+        template<typename T> struct java_type_info<T *>
+        {
+            static constexpr bool is_valid = std::is_base_of_v<java_object_base, T>;
+            static constexpr bool is_array = false;
+        };
+        template<typename Elem> struct java_type_info<java_array_of<Elem> *> 
+        {
+            static constexpr bool is_valid = java_type_info<Elem>::is_valid;
+            static constexpr bool is_array = true;
+            typedef Elem element_type;
+        };
+    }
+
+    template<typename T,
+                bool IsValid = internal::java_type_info<T>::is_valid,
+                bool IsArray = internal::java_type_info<T>::is_array>
     class java_type_traits;
 
     template<typename T>
-    class java_array_type_of;
+    class java_array_type_of
+    {
+    public: 
+        typedef java_array_of<T> * type;
+    };
 
     template<typename T>
     using java_array_type_of_t = typename java_array_type_of<T>::type;
 
     template<>
-    class java_type_traits<void>
+    class java_type_traits<void, true, false>
     {
     public:
         typedef void return_type;
@@ -127,8 +160,16 @@ namespace smjni
 #define HANDLE_PRIMITIVE_JAVA_TYPE(jtype, name, sig) \
     namespace smjni \
     {\
+        namespace internal \
+        { \
+            template<> struct java_type_info<jtype> \
+            { \
+                static constexpr bool is_valid = true; \
+                static constexpr bool is_array = false; \
+            }; \
+        } \
         template<> \
-        class java_type_traits<jtype> \
+        class java_type_traits<jtype, true, false> \
         { \
         public: \
             typedef jtype return_type; \
@@ -289,8 +330,16 @@ namespace smjni
 #define HANDLE_OBJECT_JAVA_TYPE(jtype, name) \
     namespace smjni\
     {\
+        namespace internal \
+        { \
+            template<> struct java_type_info<jtype> \
+            { \
+                static constexpr bool is_valid = true; \
+                static constexpr bool is_array = false; \
+            }; \
+        } \
         template<> \
-        class java_type_traits<jtype> : public java_object_type_base<jtype> \
+        class java_type_traits<jtype, true, false> : public java_object_type_base<jtype> \
         {\
         public:\
             static constexpr decltype(auto) signature() \
@@ -314,11 +363,22 @@ HANDLE_OBJECT_JAVA_TYPE(jstring,     "java.lang.String");
 HANDLE_OBJECT_JAVA_TYPE(jthrowable,  "java.lang.Throwable");
 HANDLE_OBJECT_JAVA_TYPE(jclass,      "java.lang.Class");
 
+#undef HANDLE_OBJECT_JAVA_TYPE
+
 #define HANDLE_PRIMITIVE_ARRAY_JAVA_TYPE(jtype, name, sig) \
     namespace smjni \
     {\
+        namespace internal\
+        {\
+            template<> struct java_type_info<jtype##Array> \
+            { \
+                static constexpr bool is_valid = true; \
+                static constexpr bool is_array = true; \
+                typedef jtype element_type; \
+            }; \
+        }\
         template<> \
-        class java_type_traits<jtype##Array> : public java_object_type_base<jtype##Array> \
+        class java_type_traits<jtype##Array, true, true> : public java_object_type_base<jtype##Array> \
         {\
         public:\
             typedef jtype element_type;\
@@ -361,22 +421,15 @@ HANDLE_PRIMITIVE_ARRAY_JAVA_TYPE(jdouble,     Double,     "[D");
 #define HANDLE_OBJECT_ARRAY_JAVA_TYPE(jtype) \
     namespace smjni \
     {\
-        template<> \
-        class java_type_traits<jtype##Array> : public java_object_type_base<jtype##Array> \
+        namespace internal \
         {\
-        public:\
-            typedef jtype element_type;\
-            \
-            static constexpr decltype(auto) signature() \
-            {\
-                using internal::string_array;\
-                return string_array("[") + java_type_traits<jtype>::signature();\
-            }\
-            static constexpr decltype(auto) find_name() \
-            {\
-                return signature();\
-            }\
-        };\
+            template<> struct java_type_info<jtype##Array> \
+            { \
+                static constexpr bool is_valid = true; \
+                static constexpr bool is_array = true; \
+                typedef jtype element_type; \
+            };\
+        }\
         template<>\
         class java_array_type_of<jtype>\
         {\
@@ -386,16 +439,58 @@ HANDLE_PRIMITIVE_ARRAY_JAVA_TYPE(jdouble,     Double,     "[D");
 
 HANDLE_OBJECT_ARRAY_JAVA_TYPE(jobject);
 
+#undef HANDLE_OBJECT_ARRAY_JAVA_TYPE
+
+namespace smjni {
+    template<typename T>
+    class java_type_traits<T *, true, false> : public java_object_type_base<T *>
+    {
+    public:
+        static constexpr decltype(auto) signature()
+        {
+            using internal::string_array;
+            return string_array("L") +
+                    transform(string_array(T::smjni_java_name()), 
+                                [](char c) {return (c != '.' ? c : '/');}) +
+                    string_array(";");
+        }
+        
+        static constexpr decltype(auto) find_name()
+        {
+            using internal::string_array;
+            return transform(string_array(T::smjni_java_name()), 
+                                [](char c) {return (c != '.' ? c : '/');});
+        }
+    };
+
+    template<typename T>
+    class java_type_traits<T *, true, true> : public java_object_type_base<T *>
+    {
+    public:
+        typedef typename internal::java_type_info<T *>::element_type element_type;
+        
+        static constexpr decltype(auto) signature()
+        {
+            using internal::string_array;
+            return string_array("[") + java_type_traits<element_type>::signature();
+        }
+        static constexpr decltype(auto) find_name()
+        {
+            return signature();
+        }
+    };
+}
+
 
 #define DEFINE_JAVA_TYPE(type, name) \
-        class _##type : public _jobject {};\
-        typedef _##type * type;\
-        HANDLE_OBJECT_JAVA_TYPE(type, name)
+        class _##type : public ::smjni::java_object_base { \
+        public: \
+            static constexpr decltype(auto) smjni_java_name() { return name; } \
+        };\
+        typedef _##type * type;
 
 #define DEFINE_ARRAY_JAVA_TYPE(type) \
-        class _##type##Array : public _jobjectArray {};\
-        typedef _##type##Array * type##Array;\
-        HANDLE_OBJECT_ARRAY_JAVA_TYPE(type)
+        typedef ::smjni::java_array_type_of_t<type> type##Array;
 
 
 

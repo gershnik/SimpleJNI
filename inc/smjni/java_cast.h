@@ -23,9 +23,15 @@
 namespace smjni
 {
     template<class From, class To>
+    constexpr auto smjni_allow_cast(From *, To *)
+    {
+        return  std::is_convertible_v<std::remove_pointer_t<From>, std::remove_pointer_t<jobject>> &&
+                std::is_convertible_v<std::remove_pointer_t<From>, std::remove_pointer_t<To>>;
+    }
+
+    template<class From, class To>
     struct is_java_castable: std::integral_constant<bool,
-         std::is_convertible_v<std::remove_pointer_t<From>, std::remove_pointer_t<jobject>> &&
-         std::is_convertible_v<std::remove_pointer_t<From>, std::remove_pointer_t<To>>
+         smjni_allow_cast((From*)nullptr, (To*)nullptr)
     > {};
 
     template<class From, class To>
@@ -45,10 +51,7 @@ namespace smjni
                          "Use DEFINE_JAVA_BASE_DERIVED(Base, Derived) instead");
 
 #define DEFINE_JAVA_BASE_DERIVED(Base, Derived) \
-    namespace smjni\
-    {\
-        template<> struct is_java_castable<Derived, Base> : std::true_type {};\
-    }
+    constexpr auto smjni_allow_cast(Derived *, Base *) { return true; }
 
 
 #endif
