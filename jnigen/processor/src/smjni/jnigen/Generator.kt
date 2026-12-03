@@ -68,7 +68,7 @@ internal class Generator {
 
             for (classContent in exposedClasses)
                 for (item in classContent.convertsTo.sorted())
-                    typeHeader.write("DEFINE_JAVA_CONVERSION(${typeMap.nativeNameOf(item)}, ${classContent.cppName})\n")
+                    typeHeader.write("DEFINE_JAVA_BASE_DERIVED(${typeMap.nativeNameOf(item)}, ${classContent.cppName})\n")
 
             typeHeader.write("\n#endif\n")
         }

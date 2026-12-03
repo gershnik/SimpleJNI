@@ -32,6 +32,6 @@ DEFINE_ARRAY_JAVA_TYPE(jclass)
 DEFINE_ARRAY_JAVA_TYPE(jstring)
 DEFINE_ARRAY_JAVA_TYPE(jthrowable)
 
-DEFINE_JAVA_CONVERSION(jMiddle, jFullClass)
+DEFINE_JAVA_BASE_DERIVED(jMiddle, jFullClass)
 
 #endif

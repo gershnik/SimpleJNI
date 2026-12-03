@@ -77,7 +77,7 @@ namespace smjni
                 java_exception::check(env);
                 THROW_JAVA_PROBLEM("cannot create java buffer");
             }
-            return jattach(env, ret);
+            return jattach(env, jstatic_cast<jByteBuffer>(ret));
         } 
         
         constexpr const value_type * begin() const noexcept

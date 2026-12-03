@@ -66,6 +66,13 @@ namespace smjni
             traits(nullptr),
             m_obj(this->new_ref(jstatic_cast<T>(ptr)))
         {}
+        template<typename X>
+        explicit java_ref(X * ptr, std::enable_if_t<allow_conversion_from<X *>::value &&
+                                                    !is_java_castable_v<X *, T> && 
+                                                    is_java_castable_v<T, X *>, void *> = nullptr) noexcept:
+            traits(nullptr),
+            m_obj(this->new_ref(jstatic_cast<T>(ptr)))
+        {}
             
         java_ref(const java_ref & src) noexcept:
             traits(src),
@@ -74,6 +81,13 @@ namespace smjni
         
         template<typename Y, typename YTraits>
         java_ref(const java_ref<Y, YTraits> & src, std::enable_if_t<is_java_castable_v<Y, T>, void*> = nullptr) noexcept:
+            traits(src),
+            m_obj(this->new_ref(jstatic_cast<T>(src.c_ptr())))
+        {}
+
+        template<typename Y, typename YTraits>
+        explicit java_ref(const java_ref<Y, YTraits> & src, 
+                          std::enable_if_t<!is_java_castable_v<Y, T> && is_java_castable_v<T, Y>, void*> = nullptr) noexcept:
             traits(src),
             m_obj(this->new_ref(jstatic_cast<T>(src.c_ptr())))
         {}
@@ -86,6 +100,14 @@ namespace smjni
         }
         template<typename Y>
         java_ref(java_ref<Y, Traits> && src, std::enable_if_t<is_java_castable_v<Y, T>, void*> = nullptr) noexcept:
+            traits(std::move(static_cast<traits &>(src))),
+            m_obj(jstatic_cast<T>(src.m_obj))
+        {
+            src.m_obj = nullptr;
+        }
+        template<typename Y>
+        explicit java_ref(java_ref<Y, Traits> && src, 
+                          std::enable_if_t<!is_java_castable_v<Y, T> && is_java_castable_v<T, Y>, void*> = nullptr) noexcept:
             traits(std::move(static_cast<traits &>(src))),
             m_obj(jstatic_cast<T>(src.m_obj))
         {
@@ -193,7 +215,7 @@ namespace smjni
     {
         lhs.swap(rhs);
     }
-    
+
     namespace internal
     {
         struct java_ref_traits

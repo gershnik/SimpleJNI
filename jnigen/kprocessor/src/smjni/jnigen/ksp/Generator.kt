@@ -75,7 +75,7 @@ internal class Generator(private val context: Context) {
 
             for (classContent in exposedClasses)
                 for (item in classContent.convertsTo.sorted())
-                    typeHeader.write("DEFINE_JAVA_CONVERSION(${context.typeMap.nativeNameOf(item)}, ${classContent.cppName})\n")
+                    typeHeader.write("DEFINE_JAVA_BASE_DERIVED(${context.typeMap.nativeNameOf(item)}, ${classContent.cppName})\n")
 
             typeHeader.write("\n#endif\n")
         }

@@ -157,6 +157,17 @@ namespace smjni
     std::mutex java_class<T>::s_holder_mutex;
     template<typename T>
     std::weak_ptr<internal::java_class_holder> java_class<T>::s_holder;
+
+
+    template<typename Dest, typename Source, typename Traits>
+    std::enable_if_t<is_java_castable_v<Dest, jobject> && is_java_castable_v<Source, jobject>,
+    local_java_ref<Dest>> jdynamic_cast(JNIEnv * env, const java_class<Dest> & cls, const java_ref<Source, Traits> & src)
+    {
+        jobject obj = src.c_ptr();
+        if (!obj || !cls.is_instance_of(env, obj))
+            return nullptr;
+        return jref(env, static_cast<Dest>(obj));
+    }
 }
 
 #endif	//HEADER_JAVA_CLASS_H_INCLUDED

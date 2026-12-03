@@ -132,7 +132,7 @@ TEST_CASE( "testObject" )
         std::vector<std::string> buf;
         for(local_java_ref<jobject> obj: acc) {
             if (obj) {
-                buf.push_back(java_string_to_cpp(env, obj));
+                buf.push_back(java_string_to_cpp(env, auto_java_ref<jstring>(obj)));
             }
         }
         CHECK(buf == std::vector<std::string>{ "abc" });
@@ -145,7 +145,7 @@ TEST_CASE( "testObject" )
         std::vector<std::string> buf;
         for(local_java_ref<jobject> obj: acc) {
             if (obj) {
-                buf.push_back(java_string_to_cpp(env, obj));
+                buf.push_back(java_string_to_cpp(env, auto_java_ref<jstring>(obj)));
             }
         }
         CHECK(buf == std::vector<std::string>{ "abc", "abc", "abc", "abc", "abc" });

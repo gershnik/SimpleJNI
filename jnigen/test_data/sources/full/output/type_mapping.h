@@ -10,6 +10,6 @@ DEFINE_JAVA_TYPE(jFullClass,  "FullClass")
 DEFINE_JAVA_TYPE(jMiddle,  "Middle")
 
 
-DEFINE_JAVA_CONVERSION(jMiddle, jFullClass)
+DEFINE_JAVA_BASE_DERIVED(jMiddle, jFullClass)
 
 #endif

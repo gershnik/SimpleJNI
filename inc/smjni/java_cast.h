@@ -28,29 +28,26 @@ namespace smjni
          std::is_convertible_v<std::remove_pointer_t<From>, std::remove_pointer_t<To>>
     > {};
 
-    template<class To>
-    struct is_java_castable<jobject, To>: std::integral_constant<bool,
-         std::is_convertible_v<std::remove_pointer_t<To>, std::remove_pointer_t<jobject>>
-    > {};
-
     template<class From, class To>
     constexpr bool is_java_castable_v = is_java_castable<From, To>::value;
 
     template<typename Dest, typename Source>
     inline
-    std::enable_if_t<is_java_castable_v<Source, Dest>,
+    std::enable_if_t<is_java_castable_v<Source, Dest> || is_java_castable_v<Dest, Source>,
     Dest> jstatic_cast(Source src) noexcept
     {
         return static_cast<Dest>(static_cast<jobject>(src));
     }
-    
 }
 
 #define DEFINE_JAVA_CONVERSION(T1, T2) \
+    static_assert(false, "DEFINE_JAVA_CONVERSION(" #T1 ", " #T2 ") has been removed. " \
+                         "Use DEFINE_JAVA_BASE_DERIVED(Base, Derived) instead");
+
+#define DEFINE_JAVA_BASE_DERIVED(Base, Derived) \
     namespace smjni\
     {\
-        template<> struct is_java_castable<T1, T2> : std::true_type {};\
-        template<> struct is_java_castable<T2, T1> : std::true_type {};\
+        template<> struct is_java_castable<Derived, Base> : std::true_type {};\
     }
 
 
