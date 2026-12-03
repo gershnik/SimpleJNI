@@ -46,7 +46,7 @@ namespace smjni
         
         static void check(JNIEnv * jenv)
         {
-            jthrowable ex = jenv->ExceptionOccurred();
+            auto ex = jattach(jenv, jenv->ExceptionOccurred());
             if (ex)
             {
                 jenv->ExceptionClear();
