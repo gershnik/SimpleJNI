@@ -24,43 +24,93 @@
 
 using namespace smjni;
 
-static constexpr char g_defaultWhat[] = "smjni::java_exception";
+#define FIXED_MESSAGE(name, text) static constexpr struct { bool allocated; char chars[internal::string_array(text).size() + 1];} name = { false, text }
+
+FIXED_MESSAGE(g_defaultWhat, "smjni::java_exception");
 static constexpr char g_defaultWhatPrefix[] = "smjni::java_exception: ";
     
     
 
 const char * java_exception::what() const noexcept
 { 
-    if (m_what.empty())
+    if (auto ptr = m_what.load(std::memory_order_acquire); !ptr)
     {
         try
         {
-            m_what = do_what(); 
+            assign_what_once(do_what()); 
+        }
+        catch(java_exception & ex)
+        {
+            //prevent recursive cascade by pre-calculating ex.what()
+            try 
+            {
+                ex.assign_what_once(ex.do_what());
+            }
+            catch(std::exception &)
+            {
+                ex.assign_what_once(std::unique_ptr<message>((message *)&g_defaultWhat));
+            }
+            internal::do_log_error(ex, "exception while trying to produce exception description\n");
+
+            assign_what_once(std::unique_ptr<message>((message *)&g_defaultWhat));
         }
         catch(std::exception & ex)
         {
-            internal::do_log_error(ex, "exception while trying to produce exception description");
-            //ignore
+            internal::do_log_error(ex, "exception while trying to produce exception description\n");
+                    
+            assign_what_once(std::unique_ptr<message>((message *)&g_defaultWhat));
         }
+
+        return m_what.load(std::memory_order_acquire)->chars;
     }
-    return m_what.c_str();
+    else
+    {
+        return ptr->chars;
+    }
 }
 
-std::string java_exception::do_what() const
+namespace 
+{
+    struct counter
+    {
+        typedef std::output_iterator_tag iterator_category;
+        typedef void value_type;
+        typedef void difference_type;
+        typedef void pointer;
+        typedef void reference;
+  
+        size_t & value;
+
+        counter & operator=(char) 
+        {
+            ++value;
+            return *this;
+        }
+
+        counter & operator*() { return *this; }
+        counter & operator++() { return *this; }
+        counter operator++(int) { return *this; }
+    };
+}
+
+std::unique_ptr<java_exception::message> java_exception::do_what() const
 {
     JNIEnv * jenv = jni_provider::get_jni();
-    auto message = java_runtime::object().toString(jenv, m_throwable.c_ptr());
-    if (!message)
-        return g_defaultWhat;
-    java_string_access messageAccess(jenv, message);
-    std::string ret;
-    ret.reserve(std::size(g_defaultWhatPrefix) - 1 + messageAccess.size());
-    ret = g_defaultWhatPrefix;
-    utf16_to_utf8(messageAccess.begin(), messageAccess.end(), std::back_inserter(ret));
+    auto text = java_runtime::object().toString(jenv, m_throwable.c_ptr());
+    java_string_access textAccess(jenv, text);
+    size_t convertedLength = 0;
+    utf16_to_utf8(textAccess.begin(), textAccess.end(), counter{convertedLength});
+    auto prefixLength = std::size(g_defaultWhatPrefix) - 1;
+    std::unique_ptr<message> ret(message::reserve(prefixLength + convertedLength + 1));
+    if (!ret)
+        throw std::bad_alloc();
+    memcpy(ret->chars, g_defaultWhatPrefix, prefixLength);
+    utf16_to_utf8(textAccess.begin(), textAccess.end(), ret->chars + prefixLength);
+    ret->chars[prefixLength + convertedLength] = 0;
     return ret;
 }
 
-void java_exception::translate(JNIEnv * env, const std::exception & ex)
+void java_exception::translate(JNIEnv * env, const std::exception & ex) noexcept
 {
     if (auto * jex = dynamic_cast<const java_exception *>(&ex)) {
         jex->raise(env);

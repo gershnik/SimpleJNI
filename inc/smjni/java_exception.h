@@ -18,7 +18,10 @@
 #ifndef HEADER_JAVA_EXCEPTION_H_INCLUDED
 #define HEADER_JAVA_EXCEPTION_H_INCLUDED
 
-#include <string>
+#include <atomic>
+#include <memory>
+#include <string.h>
+#include <stdlib.h>
 
 #include <smjni/java_ref.h>
 
@@ -27,11 +30,84 @@ namespace smjni
 
     class java_exception final : public std::exception
     {
+    private:
+        struct message 
+        {
+            bool allocated;
+            char chars[1];
+
+            void operator delete(void * ptr)
+            {  }
+            ~message()
+            {
+                if (this->allocated)
+                    free(this);
+            }
+
+            static message * copy(const message * src)
+            { 
+                if (!src)
+                    return nullptr;
+                auto len = strlen(src->chars);
+                auto ret = (message *)malloc(sizeof(message) + len);
+                if (!ret)
+                    return ret;
+                ret->allocated = true;
+                memcpy(ret->chars, src->chars, len);
+                ret->chars[len] = 0;
+                return ret;
+            }
+            static message * reserve(size_t length)
+            {
+                auto ret = (message *)malloc(sizeof(message) + length);
+                if (!ret)
+                    return ret;
+                ret->allocated = true;
+                ret->chars[0] = 0;
+                return ret;
+            }
+            
+        };
     public:
         java_exception(const auto_java_ref<jthrowable> & ex) noexcept :
             m_throwable(ex)
+        {}
+        ~java_exception()
         {
-            
+            if (auto ptr = m_what.load(std::memory_order_relaxed))
+                delete ptr;
+        }
+
+        java_exception(java_exception && src) noexcept:
+            m_throwable(std::move(src.m_throwable)),
+            m_what(src.m_what.load(std::memory_order_relaxed))
+        {
+            src.m_what.store(nullptr, std::memory_order_relaxed);
+        }
+        
+        java_exception & operator=(java_exception && src) noexcept 
+        {
+            if (this != &src)
+            {
+                m_throwable = std::move(src.m_throwable);
+                message * old_what = m_what.exchange(src.m_what.load(std::memory_order_relaxed), std::memory_order_relaxed);
+                src.m_what.store(old_what, std::memory_order_relaxed);
+            }
+            return *this;
+        }
+
+        java_exception(const java_exception & src) noexcept:
+            m_throwable(src.m_throwable),
+            m_what(message::copy(src.m_what.load(std::memory_order_acquire)))
+        {}
+
+        java_exception & operator=(const java_exception & src) noexcept
+        {
+            java_exception temp(src);
+            m_throwable.swap(temp.m_throwable);
+            message * old_what = m_what.exchange(temp.m_what.load(std::memory_order_relaxed), std::memory_order_relaxed);
+            temp.m_what.store(old_what, std::memory_order_relaxed);
+            return *this;
         }
         
         const char * what() const noexcept override;
@@ -61,14 +137,23 @@ namespace smjni
                 SMJNI_THROW_JAVA_PROBLEM("Cannot throw java exception");
         }
         
-        static void translate(JNIEnv * env, const std::exception & ex);
+        static void translate(JNIEnv * env, const std::exception & ex) noexcept;
         
     protected:
-        std::string do_what() const;
+        std::unique_ptr<message> do_what() const;
+
+    private:
+        void assign_what_once(std::unique_ptr<message> val) const noexcept
+        {
+            auto ptr = val.get();
+            message * expected = nullptr;
+            if (m_what.compare_exchange_strong(expected, ptr, std::memory_order_release, std::memory_order_relaxed))
+                val.release();
+        }
         
     private:
         global_java_ref<jthrowable> m_throwable;
-        mutable std::string m_what;
+        mutable std::atomic<message *> m_what;
     };
     
     
