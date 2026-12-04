@@ -93,18 +93,18 @@ namespace smjni
             friend class java_array_access;
         public:
             operator local_java_ref<element_type>() const
-            {
-                return jattach(m_parent->m_env, m_parent->get(m_idx));
-            }
-            void operator=(element_type el)
-            {
-                m_parent->set(m_idx, el);
-            }
-            void operator=(const local_java_ref<element_type> & el)
-            {
-                m_parent->set(m_idx, el.c_ptr());
-            }
-            friend void swap(proxy lhs, proxy rhs) noexcept //proxy is a "reference", this is a swap for referrent
+                { return jattach(m_parent->m_env, m_parent->get(m_idx)); }
+            void operator=(element_type el) const
+                { m_parent->set(m_idx, el); }
+            void operator=(const local_java_ref<element_type> & el) const
+                { m_parent->set(m_idx, el.c_ptr()); }
+            
+            //proxy is a "reference", assign the referrent 
+            void operator=(const proxy & src) const
+                { *this = local_java_ref<element_type>(src); }
+
+            //proxy is a "reference", swap the referrent
+            friend void swap(proxy lhs, proxy rhs) noexcept
             {
                 local_java_ref<element_type> temp = lhs;
                 lhs = local_java_ref<element_type>(rhs);

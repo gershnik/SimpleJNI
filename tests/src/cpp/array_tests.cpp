@@ -34,6 +34,12 @@ template class smjni::java_array_access<jobjectArray>;
     static_assert(std::ranges::contiguous_range<java_array_access<jintArray>>);
     static_assert(std::ranges::random_access_range<java_array_access<jobjectArray>>);
     static_assert(!std::ranges::contiguous_range<java_array_access<jobjectArray>>);
+
+    //proxies are references: assignment through a const proxy writes the element
+    static_assert(std::indirectly_writable<java_array_access<jobjectArray>::iterator, jobject>);
+    static_assert(std::indirectly_writable<java_array_access<jobjectArray>::iterator, local_java_ref<jobject>>);
+    static_assert(std::indirectly_writable<java_array_access<jobjectArray>::iterator,
+                                           std::iter_reference_t<java_array_access<jobjectArray>::iterator>>);
 #endif
 
 TEST_CASE( "testPrimitive" )
@@ -151,6 +157,62 @@ TEST_CASE( "testObject" )
         CHECK(buf == std::vector<std::string>{ "abc", "abc", "abc", "abc", "abc" });
     }
 
+}
+
+TEST_CASE( "testObjectProxyAssignment" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+
+    auto make = [env](std::initializer_list<const char *> values) {
+        auto arr = java_array_create(env, java_runtime::object(), size_to_java(values.size()));
+        java_array_access<jobjectArray> acc(env, arr);
+        jsize i = 0;
+        for(const char * value: values)
+            acc[i++] = java_string_create(env, value);
+        return arr;
+    };
+    auto contents = [env](const java_array_access<jobjectArray> & acc) {
+        std::vector<std::string> ret;
+        for(local_java_ref<jobject> obj: acc)
+            ret.push_back(java_string_to_cpp(env, auto_java_ref<jstring>(obj)));
+        return ret;
+    };
+
+    {
+        auto arr = make({"a", "b", "c"});
+        java_array_access<jobjectArray> acc(env, arr);
+        acc[0] = acc[2];
+        CHECK(contents(acc) == std::vector<std::string>{"c", "b", "c"});
+    }
+
+    {
+        auto arr = make({"a", "b", "c"});
+        java_array_access<jobjectArray> acc(env, arr);
+        std::reverse(acc.begin(), acc.end());
+        CHECK(contents(acc) == std::vector<std::string>{"c", "b", "a"});
+    }
+
+    {
+        auto src = make({"a", "b", "c"});
+        auto dst = make({"x", "y", "z"});
+        java_array_access<jobjectArray> src_acc(env, src);
+        java_array_access<jobjectArray> dst_acc(env, dst);
+        std::copy(src_acc.begin(), src_acc.end(), dst_acc.begin());
+        CHECK(contents(dst_acc) == std::vector<std::string>{"a", "b", "c"});
+    }
+
+    #if __cpp_lib_ranges >= 201911L
+
+        {
+            auto src = make({"a", "b", "c"});
+            auto dst = make({"x", "y", "z"});
+            const java_array_access<jobjectArray> src_acc(env, src);
+            java_array_access<jobjectArray> dst_acc(env, dst);
+            std::ranges::copy(src_acc, dst_acc.begin());
+            CHECK(contents(dst_acc) == std::vector<std::string>{"a", "b", "c"});
+        }
+
+    #endif
 }
 
 TEST_SUITE_END();
