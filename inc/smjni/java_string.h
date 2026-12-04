@@ -115,10 +115,11 @@ namespace smjni
         template<std::ranges::contiguous_range R>
         requires((std::is_same_v<std::ranges::range_value_t<R>, jchar> ||
                     std::is_same_v<std::ranges::range_value_t<R>, char16_t>) &&
+                 std::ranges::borrowed_range<R> &&
                  !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>)
         void java_string_get_region(JNIEnv * env, 
                                     const auto_java_ref<jstring> & str, 
-                                    jsize start, R & range)
+                                    jsize start, R && range)
             { java_string_get_region(env, str, start, size_to_java(std::size(range)), std::data(range)); }
 
     #endif
@@ -151,6 +152,10 @@ namespace smjni
                 SMJNI_THROW_JAVA_PROBLEM("cannot access java string");
             }
         }
+        //don't pass temporaries to java_string_access!!!
+        template<typename Traits>
+        java_string_access(JNIEnv * env, java_ref<jstring, Traits> && str) = delete;
+
         java_string_access(const java_string_access &) = delete;
         java_string_access & operator=(const java_string_access &) = delete;
 

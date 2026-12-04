@@ -18,11 +18,37 @@
 
 #include <doctest.h>
 
+#include <vector>
+#if __cpp_lib_ranges >= 201911L
+    #include <span>
+#endif
+
 using namespace smjni;
 
 #if __cpp_lib_ranges >= 201911L
     static_assert(std::ranges::contiguous_range<java_string_access>);
+
+    //java_string_get_region range destination: mutable, borrowed, jchar or char16_t
+    template<class R>
+    constexpr bool can_get_region = requires(JNIEnv * env, local_java_ref<jstring> & str, R && range) {
+        java_string_get_region(env, str, 0, std::forward<R>(range));
+    };
+    static_assert(can_get_region<std::vector<jchar> &>);
+    static_assert(can_get_region<std::vector<char16_t> &>);
+    static_assert(can_get_region<std::span<jchar>>);
+    static_assert(can_get_region<std::span<char16_t, 4>>);
+    static_assert(!can_get_region<std::vector<jchar>>);
+    static_assert(!can_get_region<std::span<const jchar>>);
+    static_assert(!can_get_region<const std::vector<jchar> &>);
+    static_assert(!can_get_region<std::vector<char> &>);
 #endif
+
+//java_string_access accepts raw and named refs but not temporary owning refs
+static_assert(std::is_constructible_v<java_string_access, JNIEnv *, jstring>);
+static_assert(std::is_constructible_v<java_string_access, JNIEnv *, local_java_ref<jstring> &>);
+static_assert(std::is_constructible_v<java_string_access, JNIEnv *, const global_java_ref<jstring> &>);
+static_assert(!std::is_constructible_v<java_string_access, JNIEnv *, local_java_ref<jstring>>);
+static_assert(!std::is_constructible_v<java_string_access, JNIEnv *, global_java_ref<jstring>>);
 
 TEST_SUITE_BEGIN("string");
 
