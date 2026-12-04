@@ -50,7 +50,7 @@ namespace smjni
     inline local_java_ref<jstring> java_string_create(JNIEnv * env, const char16_t * str, size_t size)
         { return java_string_create(env, (const jchar *)str, size_to_java(size)); }
     inline local_java_ref<jstring> java_string_create(JNIEnv * env, const char16_t * str)
-        { return java_string_create(env, (const jchar *)str, size_to_java(std::char_traits<char16_t>::length(str))); }
+        { return java_string_create(env, (const jchar *)str, str ? size_to_java(std::char_traits<char16_t>::length(str)) : 0); }
     
     local_java_ref<jstring> java_string_create(JNIEnv * env, const char * str, size_t size);
     
