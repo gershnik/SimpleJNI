@@ -22,6 +22,7 @@
 #include <smjni/java_ref.h>
 
 #include <stdexcept>
+#include <algorithm>
 
 #if __cpp_lib_ranges >= 201911L
     #include <ranges>
@@ -560,10 +561,11 @@ namespace smjni
     #if __cpp_lib_ranges < 201911L
 
         template<typename T, typename It>  
-        std::enable_if_t<!std::is_convertible<T, jobject>::value,  
+        std::enable_if_t<!std::is_convertible<T, jobject>::value &&
+                         std::is_convertible_v<typename std::iterator_traits<It>::iterator_category, std::forward_iterator_tag>,  
         local_java_ref<java_array_type_of_t<T>>> java_array_create(JNIEnv * env, It first, It last)
         {
-            auto res = java_array_create<T>(env, size_to_java(last - first));
+            auto res = java_array_create<T>(env, size_to_java(std::distance(first, last)));
             java_array_access<java_array_type_of_t<T>> res_access(env, res.c_ptr());
             std::copy(first, last, res_access.begin());
             res_access.commit(true);
@@ -571,24 +573,24 @@ namespace smjni
         }
 
     #else
-        template<typename T, typename It1, std::sentinel_for<It1> It2>  
+        template<typename T, std::forward_iterator It1, std::sentinel_for<It1> It2>  
         requires(!std::is_convertible_v<T, jobject> &&
                  std::is_convertible_v<std::iter_reference_t<It1>, T>)
         local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, It1 first, It2 last)
         {
-            auto res = java_array_create<T>(env, size_to_java(last - first));
+            auto res = java_array_create<T>(env, size_to_java(std::ranges::distance(first, last)));
             java_array_access<java_array_type_of_t<T>> res_access(env, res.c_ptr());
-            std::copy(first, last, res_access.begin());
+            std::ranges::copy(first, last, res_access.begin());
             res_access.commit(true);
             return res;
         }
 
 
-        template<typename T, std::ranges::input_range R>
+        template<typename T, std::ranges::forward_range R>
         requires(!std::is_convertible_v<T, jobject> &&
                  std::is_convertible_v<std::ranges::range_reference_t<R>, T>)
-        inline local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, const R & range)
-            { return java_array_create<T>(env, std::begin(range), std::end(range)); }
+        inline local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, R && range)
+            { return java_array_create<T>(env, std::ranges::begin(range), std::ranges::end(range)); }
 
     #endif
 

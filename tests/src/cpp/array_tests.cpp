@@ -22,8 +22,10 @@
 #include <array>
 #include <iterator>
 #include <algorithm>
+#include <list>
 #if __cpp_lib_ranges >= 201911L
     #include <span>
+    #include <ranges>
 #endif
 
 using namespace smjni;
@@ -102,6 +104,14 @@ TEST_CASE( "testPrimitive" )
         java_array_access<jintArray> acc(env, arr);
         CHECK(std::equal(vec.begin(), vec.end(), acc.begin(), acc.end()));
     }
+
+    //non-random-access iterators
+    {
+        std::list<jint> list = {1, 2, 3};
+        auto arr = java_array_create<jint>(env, list.begin(), list.end());
+        java_array_access<jintArray> acc(env, arr);
+        CHECK(std::equal(list.begin(), list.end(), acc.begin(), acc.end()));
+    }
     #if __cpp_lib_ranges >= 201911L
 
         {
@@ -109,6 +119,38 @@ TEST_CASE( "testPrimitive" )
             auto arr = java_array_create<jint>(env, vec);
             java_array_access<jintArray> acc(env, arr);
             CHECK(std::ranges::equal(vec, acc));
+        }
+
+        //non-random-access range
+        {
+            std::list<jint> list = {1, 2, 3};
+            auto arr = java_array_create<jint>(env, list);
+            java_array_access<jintArray> acc(env, arr);
+            CHECK(std::ranges::equal(list, acc));
+        }
+
+        //C++20 forward range whose iterators are only input iterators in C++17 terms
+        {
+            auto arr = java_array_create<jint>(env, std::views::iota(1, 4));
+            java_array_access<jintArray> acc(env, arr);
+            CHECK(std::ranges::equal(std::vector<jint>{1, 2, 3}, acc));
+        }
+
+        //view over a non-random-access range
+        {
+            std::list<jint> list = {1, 2, 3};
+            auto arr = java_array_create<jint>(env, list | std::views::transform([](jint i) { return i * 2; }));
+            java_array_access<jintArray> acc(env, arr);
+            CHECK(std::ranges::equal(std::vector<jint>{2, 4, 6}, acc));
+        }
+
+        //iterator and sentinel of different types
+        {
+            auto view = std::views::iota(1) | std::views::take_while([](jint i) { return i < 4; });
+            static_assert(!std::is_same_v<decltype(view.begin()), decltype(view.end())>);
+            auto arr = java_array_create<jint>(env, view.begin(), view.end());
+            java_array_access<jintArray> acc(env, arr);
+            CHECK(std::ranges::equal(std::vector<jint>{1, 2, 3}, acc));
         }
 
     #endif
