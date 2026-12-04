@@ -153,7 +153,7 @@ namespace smjni
         
     private:
         global_java_ref<jthrowable> m_throwable;
-        mutable std::atomic<message *> m_what;
+        mutable std::atomic<message *> m_what{nullptr};
     };
     
     
