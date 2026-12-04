@@ -30,6 +30,11 @@ namespace smjni
 {
     namespace internal
     {
+        #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+            #pragma GCC diagnostic push
+            #pragma GCC diagnostic ignored "-Wstringop-overread"
+        #endif
+        
         template<typename T>
         const char * java_field_signature()
         {
@@ -45,6 +50,10 @@ namespace smjni
             static constexpr const auto sig = (make_string_array("(") + ... + java_type_traits<ArgType>::signature()) + make_string_array(")") + java_type_traits<ReturnType>::signature();
             return sig.c_str();
         }
+
+        #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+            #pragma GCC diagnostic pop
+        #endif
     
         class java_class_holder
         {
