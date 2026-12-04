@@ -22,6 +22,9 @@
 #include <array>
 #include <iterator>
 #include <algorithm>
+#if __cpp_lib_ranges >= 201911L
+    #include <span>
+#endif
 
 using namespace smjni;
 
@@ -29,6 +32,20 @@ TEST_SUITE_BEGIN("array");
 
 template class smjni::java_array_access<jintArray>;
 template class smjni::java_array_access<jobjectArray>;
+
+//java_array_access accepts raw and named refs but not temporary owning refs
+template<class Array>
+constexpr bool access_accepts_only_named_refs()
+{
+    static_assert(std::is_constructible_v<java_array_access<Array>, JNIEnv *, Array>);
+    static_assert(std::is_constructible_v<java_array_access<Array>, JNIEnv *, local_java_ref<Array> &>);
+    static_assert(std::is_constructible_v<java_array_access<Array>, JNIEnv *, const global_java_ref<Array> &>);
+    static_assert(!std::is_constructible_v<java_array_access<Array>, JNIEnv *, local_java_ref<Array>>);
+    static_assert(!std::is_constructible_v<java_array_access<Array>, JNIEnv *, global_java_ref<Array>>);
+    return true;
+}
+static_assert(access_accepts_only_named_refs<jintArray>());
+static_assert(access_accepts_only_named_refs<jobjectArray>());
 
 #if __cpp_lib_ranges >= 201911L
     static_assert(std::ranges::contiguous_range<java_array_access<jintArray>>);
@@ -40,6 +57,19 @@ template class smjni::java_array_access<jobjectArray>;
     static_assert(std::indirectly_writable<java_array_access<jobjectArray>::iterator, local_java_ref<jobject>>);
     static_assert(std::indirectly_writable<java_array_access<jobjectArray>::iterator,
                                            std::iter_reference_t<java_array_access<jobjectArray>::iterator>>);
+
+    //java_array_get_region range destination: mutable and borrowed
+    template<class R>
+    constexpr bool can_get_region = requires(JNIEnv * env, local_java_ref<jintArray> & array, R && range) {
+        java_array_get_region(env, array, 0, std::forward<R>(range));
+    };
+    static_assert(can_get_region<std::vector<jint> &>);
+    static_assert(can_get_region<std::array<jint, 2> &>);
+    static_assert(can_get_region<std::span<jint>>);
+    static_assert(can_get_region<std::span<jint, 2>>);
+    static_assert(!can_get_region<std::vector<jint>>);
+    static_assert(!can_get_region<std::span<const jint>>);
+    static_assert(!can_get_region<const std::vector<jint> &>);
 #endif
 
 TEST_CASE( "testPrimitive" )

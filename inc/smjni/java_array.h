@@ -319,6 +319,9 @@ namespace smjni
         java_array_access(JNIEnv * env, const auto_java_ref<T> & array):
             java_array_access_base<T>(env, array)
         {}
+        //don't pass temporaries to java_array_access!!!
+        template<typename Traits>
+        java_array_access(JNIEnv * env, java_ref<T, Traits> && array) = delete;
 
         java_array_access(java_array_access && src) noexcept:
             java_array_access_base<T>(std::move(src))
@@ -430,6 +433,9 @@ namespace smjni
                 SMJNI_THROW_JAVA_PROBLEM("cannot access java array");
             }
         }
+        //don't pass temporaries to java_array_access!!!
+        template<typename Traits>
+        java_array_access(JNIEnv * env, java_ref<T, Traits> && array) = delete;
         
         java_array_access(java_array_access && src) noexcept:
             java_array_access_base<T>(std::move(src)),
@@ -613,10 +619,11 @@ namespace smjni
 
         template<std::ranges::contiguous_range R>
         requires(!std::is_convertible_v<std::ranges::range_value_t<R>, jobject> &&
+                 std::ranges::borrowed_range<R> &&
                  !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>)
         void java_array_get_region(JNIEnv * env, 
                                    const auto_java_ref<java_array_type_of_t<std::ranges::range_value_t<R>>> & array, 
-                                   jsize start, R & range)
+                                   jsize start, R && range)
             { java_array_get_region(env, array, start, size_to_java(std::size(range)), std::data(range)); }
 
     #endif
