@@ -22,6 +22,7 @@ import java.nio.file.Paths
 import java.util.*
 import javax.tools.JavaCompiler
 import javax.tools.ToolProvider
+import kotlin.system.exitProcess
 
 object Runner {
 
@@ -50,7 +51,9 @@ object Runner {
 
             val compiler: JavaCompiler = ToolProvider.getSystemJavaCompiler()
 
-            compiler.run(null, null, null, *(javacArgs.toTypedArray()))
+            val res = compiler.run(null, null, null, *(javacArgs.toTypedArray()))
+            if (res != 0)
+                exitProcess(res)
         } catch (ex: Exception) {
             throw RuntimeException(ex)
         }
