@@ -35,6 +35,10 @@ class Types {
     @CalledByNative
     fun <T> classBoundNotFirst(arg: T) where T : Runnable, T : Throwable {}
 
+    @CalledByNative
+    fun boxedArrays(byteArray: Array<Byte>, charArray: Array<Char>, boolArray: Array<Boolean>, shortArray: Array<Short>,
+                    intArray: Array<Int>, longArray: Array<Long>, floatArray: Array<Float>, doubleArray: Array<Double>) {}
+
 //    @CalledByNative
 //    fun unmapped(arg: Unmapped) {}
 }

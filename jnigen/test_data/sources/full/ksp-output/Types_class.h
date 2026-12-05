@@ -11,6 +11,8 @@ class Types_class : public smjni::java_runtime::simple_java_class<jTypes>
 public:
     Types_class(JNIEnv * env);
 
+    void boxedArrays(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jByteArray> & byteArray, const smjni::auto_java_ref<jCharArray> & charArray, const smjni::auto_java_ref<jBoolArray> & boolArray, const smjni::auto_java_ref<jShortArray> & shortArray, const smjni::auto_java_ref<jIntegerArray> & intArray, const smjni::auto_java_ref<jLongArray> & longArray, const smjni::auto_java_ref<jFloatArray> & floatArray, const smjni::auto_java_ref<jDoubleArray> & doubleArray) const
+        { m_boxedArrays(env, self, byteArray, charArray, boolArray, shortArray, intArray, longArray, floatArray, doubleArray); }
     void classBoundNotFirst(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
         { m_classBoundNotFirst(env, self, arg); }
     void multipleBounds(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
@@ -28,6 +30,7 @@ public:
     void singleBound(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
         { m_singleBound(env, self, arg); }
 private:
+    const smjni::java_method<void, jTypes, jByteArray, jCharArray, jBoolArray, jShortArray, jIntegerArray, jLongArray, jFloatArray, jDoubleArray> m_boxedArrays;
     const smjni::java_method<void, jTypes, jthrowable> m_classBoundNotFirst;
     const smjni::java_method<void, jTypes, jthrowable> m_multipleBounds;
     const smjni::java_method<void, jTypes, jByte, jChar, jBool, jShort, jInteger, jLong, jFloat, jDouble> m_nullablePrimitives;
@@ -42,6 +45,7 @@ private:
 
 inline Types_class::Types_class(JNIEnv * env):
     simple_java_class(env),
+    m_boxedArrays(env, *this, "boxedArrays"),
     m_classBoundNotFirst(env, *this, "classBoundNotFirst"),
     m_multipleBounds(env, *this, "multipleBounds"),
     m_nullablePrimitives(env, *this, "nullablePrimitives"),

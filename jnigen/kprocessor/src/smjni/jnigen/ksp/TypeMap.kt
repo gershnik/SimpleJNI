@@ -45,6 +45,17 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
         Pair("kotlin.DoubleArray",  "jdoubleArray")
     )
 
+    private val _boxedPrimitivesMap = mapOf(
+        Pair("kotlin.Boolean", "java.lang.Boolean"),
+        Pair("kotlin.Byte",    "java.lang.Byte"),
+        Pair("kotlin.Char",    "java.lang.Character"),
+        Pair("kotlin.Short",   "java.lang.Short"),
+        Pair("kotlin.Int",     "java.lang.Integer"),
+        Pair("kotlin.Long",    "java.lang.Long"),
+        Pair("kotlin.Float",   "java.lang.Float"),
+        Pair("kotlin.Double",  "java.lang.Double")
+    )
+
     private val _exposedClasses = mutableMapOf<JavaClassInfo, ClassContent>()
     val exposedClasses: Map<JavaClassInfo, ClassContent>
         get() = _exposedClasses
@@ -93,9 +104,19 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
             resolver.builtIns.arrayType -> {
 
                 val itemTypeReference = type.arguments.first().type!!
-                val itemTypeName = nativeNameOf(itemTypeReference.resolve())
+                val primitive = isPrimitive(itemTypeReference)
+                val itemTypeName = if (primitive) {
+                    val decl = itemTypeReference.resolve().declaration
+                    val javaName = _boxedPrimitivesMap[decl.qualifiedName!!.asString()]!!
+                    _javaToCppNameMap.computeIfAbsent(javaName) {
+                        val typeName = (decl.qualifiedName ?: decl.simpleName).asString()
+                        throw ProcessingException("$typeName (Java name: $javaName) is not exposed to C++ via annotation or command line", decl)
+                    }
+                } else {
+                    nativeNameOf(itemTypeReference.resolve())
+                }
                 val arrayTypeName = "${itemTypeName}Array"
-                if (!isPrimitive(itemTypeReference) && itemTypeName != "jobject") {
+                if (itemTypeName != "jobject") {
                     _exposedArrays.add(itemTypeName)
                 }
                 arrayTypeName
