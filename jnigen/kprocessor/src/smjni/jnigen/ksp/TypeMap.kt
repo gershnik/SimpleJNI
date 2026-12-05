@@ -24,6 +24,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
+import com.google.devtools.ksp.symbol.Modifier
 
 @KspExperimental
 internal class TypeMap(private val resolver: Resolver, private val logger: KSPLogger) {
@@ -132,6 +133,9 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
                     }
                     val first = decl.bounds.first().resolve()
                     return nativeNameOf(first)
+                }
+                if (decl is KSClassDeclaration && (Modifier.VALUE in decl.modifiers || Modifier.INLINE in decl.modifiers)) {
+                    throw ProcessingException("Value class ${(decl.qualifiedName ?: decl.simpleName).asString()} cannot be used from C++", decl)
                 }
                 val javaName = resolver.getJavaNameOfKotlinType(starProjection.declaration)
                 _javaToCppNameMap.computeIfAbsent(javaName) {

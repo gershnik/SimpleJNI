@@ -88,18 +88,23 @@ internal class ClassContent(classInfo: JavaClassInfo,
             val previousNativeNameUsers = mutableMapOf<String, NativeMethod>()
 
             classInfo.getExposed(context).forEach {
-                when (it) {
-                    is JavaClassInfo.NativeFunction -> addNativeMethod(it, previousNativeNameUsers, context)
-                    is JavaClassInfo.Function -> if (it.isConstructor) {
-                        addJavaConstructor(it, context)
-                    } else {
-                        addJavaMethod(it, context)
-                    }
+                try {
+                    when (it) {
+                        is JavaClassInfo.NativeFunction -> addNativeMethod(it, previousNativeNameUsers, context)
+                        is JavaClassInfo.Function -> if (it.isConstructor) {
+                            addJavaConstructor(it, context)
+                        } else {
+                            addJavaMethod(it, context)
+                        }
 
-                    is JavaClassInfo.Getter -> addJavaGetter(it, context)
-                    is JavaClassInfo.Setter -> addJavaSetter(it, context)
-                    is JavaClassInfo.Field -> addJavaField(it, context)
-                    is JavaClassInfo.EnumEntry -> addJavaEnumEntry(it, context)
+                        is JavaClassInfo.Getter -> addJavaGetter(it, context)
+                        is JavaClassInfo.Setter -> addJavaSetter(it, context)
+                        is JavaClassInfo.Field -> addJavaField(it, context)
+                        is JavaClassInfo.EnumEntry -> addJavaEnumEntry(it, context)
+                    }
+                } catch (ex: ProcessingException) {
+                    ex.declaration = it.location
+                    throw ex
                 }
             }
 

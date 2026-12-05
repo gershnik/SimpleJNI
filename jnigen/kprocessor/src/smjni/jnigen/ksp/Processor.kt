@@ -67,7 +67,7 @@ internal class Processor(private val env: SymbolProcessorEnvironment) : SymbolPr
 
             Generator(context).generate()
         } catch (ex: ProcessingException) {
-            env.logger.error(ex.toString(), ex.declaration)
+            env.logger.error("JNIGen: ${ex.message}", ex.declaration)
         }
 
         return emptyList()
