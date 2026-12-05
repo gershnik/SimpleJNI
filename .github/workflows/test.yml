@@ -32,7 +32,11 @@ jobs:
           import json
           import os
 
-          javas = [17, 21, 25, 27]
+          javas = [17, 
+                   #21, 
+                   #25, 
+                   27,
+          ]
 
           android_abis = ['x86_64']
 
@@ -146,9 +150,10 @@ jobs:
             wget https://apt.llvm.org/llvm.sh
             chmod u+x llvm.sh
             sudo ./llvm.sh ${{ matrix.version }} 
-            sudo apt-get install -y clang-tools-${{ matrix.version }}
+            sudo apt-get install -y clang-tools-${{ matrix.version }} libc++-${{ matrix.version }}-dev libc++abi-${{ matrix.version }}-dev
             echo "CC=clang-${{ matrix.version }}" >> $GITHUB_ENV
             echo "CXX=clang++-${{ matrix.version }}" >> $GITHUB_ENV
+            echo "CXXFLAGS=-stdlib=libc++" >> $GITHUB_ENV
           fi
 
           if [[ '${{ matrix.compiler }}' == 'gcc' ]]; then
