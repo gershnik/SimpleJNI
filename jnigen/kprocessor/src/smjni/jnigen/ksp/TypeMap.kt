@@ -88,7 +88,6 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
             resolver.builtIns.longType       -> "jlong"
             resolver.builtIns.floatType      -> "jfloat"
             resolver.builtIns.doubleType     -> "jdouble"
-            resolver.builtIns.nothingType    -> "void"
             resolver.builtIns.unitType       -> "void"
             resolver.builtIns.anyType        -> "jobject"
             resolver.builtIns.arrayType -> {
@@ -116,7 +115,7 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
                 val javaName = resolver.getJavaNameOfKotlinType(starProjection.declaration)
                 _javaToCppNameMap.computeIfAbsent(javaName) {
                     val typeName = (type.declaration.qualifiedName ?: type.declaration.simpleName).asString()
-                    throw ProcessingException("$typeName is not exposed to C++ via annotation or command line", decl)
+                    throw ProcessingException("$typeName (Java name: $javaName) is not exposed to C++ via annotation or command line", decl)
                 }
             }
         }
