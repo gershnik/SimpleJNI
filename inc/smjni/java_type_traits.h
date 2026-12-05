@@ -25,13 +25,15 @@
 #include <smjni/ct_string.h>
 
 #include <limits>
+#include <exception>
+#include <type_traits>
 
 namespace smjni
 {
 
     SMJNI_FORCE_INLINE jsize size_to_java(size_t size)
     {
-        if (sizeof(size_t) >= sizeof(jsize))
+        if constexpr (sizeof(size_t) >= sizeof(jsize))
         {
             if (size > size_t(std::numeric_limits<jsize>::max()))
                 std::terminate();
@@ -40,13 +42,27 @@ namespace smjni
         return jsize(size);
     }
 
-    SMJNI_FORCE_INLINE size_t java_size_to_cpp(jsize size)
+    SMJNI_FORCE_INLINE jlong size_to_java_long(size_t size)
+    {
+        if constexpr (sizeof(size_t) >= sizeof(jlong))
+        {
+            if (size > size_t(std::numeric_limits<jlong>::max()))
+                std::terminate();
+            
+        }
+        return jlong(size);
+    }
+
+    template<typename T>
+    SMJNI_FORCE_INLINE
+    std::enable_if_t<std::is_integral_v<T> && std::is_signed_v<T>,
+    size_t> java_size_to_cpp(T size)
     {
         if (size < 0)
             std::terminate();
-        if (sizeof(size_t) < sizeof(jsize))
+        if constexpr (sizeof(size_t) < sizeof(T))
         {
-            if (size > jsize(std::numeric_limits<size_t>::max()))
+            if (size > T(std::numeric_limits<size_t>::max()))
                 std::terminate();
             
         }

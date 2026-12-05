@@ -75,7 +75,7 @@ namespace smjni
                 java_exception::check(env); 
                 SMJNI_THROW_JAVA_PROBLEM("invalid buffer");
             }
-            this->m_size = byte_size / jlong(sizeof(T));
+            this->m_size = byte_size / size_to_java_long(sizeof(T));
         }
         
         local_java_ref<jByteBuffer> to_java(JNIEnv * env)

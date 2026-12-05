@@ -458,7 +458,7 @@ jByteBuffer JNICALL TestSimpleJNI::doTestDirectBuffer(JNIEnv * env, jclass, jByt
         std::reverse(buf.begin(), buf.end());
 
         static uint8_t bytes[] = { 1, 2 }; //this must exist forever
-        java_direct_buffer<uint8_t> ret(bytes, size_to_java(std::size(bytes)));
+        java_direct_buffer<uint8_t> ret(bytes, size_to_java_long(std::size(bytes)));
         return ret.to_java(env).release();
 
     NATIVE_EPILOG
@@ -485,7 +485,7 @@ TEST_CASE( "testDirectBufferDefault" )
 TEST_CASE( "testDirectBufferRanges" )
 {
     jint ints[] = { 1, 2, 3, 4 };
-    auto make = [&]() { return java_direct_buffer<jint>(ints, size_to_java(std::size(ints))); };
+    auto make = [&]() { return java_direct_buffer<jint>(ints, size_to_java_long(std::size(ints))); };
 
     //borrowed: algorithms on a temporary return real iterators rather than std::ranges::dangling
     auto it = std::ranges::find(make(), 3);
@@ -526,7 +526,7 @@ jByteBuffer JNICALL TestSimpleJNI::doTestDirectBufferOfInts(JNIEnv * env, jclass
         std::reverse(buf.begin(), buf.end());
 
         static jint ints[] = { 10, 11 }; //this must exist forever
-        java_direct_buffer<jint> ret(ints, size_to_java(std::size(ints)));
+        java_direct_buffer<jint> ret(ints, size_to_java_long(std::size(ints)));
         auto ret_java = ret.to_java(env);
 
         java_direct_buffer<jint> round_trip(env, ret_java);
