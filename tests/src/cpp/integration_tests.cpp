@@ -26,6 +26,10 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
+#include <iterator>
+#if __cpp_lib_ranges >= 201911L
+    #include <ranges>
+#endif
 
 using namespace smjni;
 
@@ -456,6 +460,80 @@ jByteBuffer JNICALL TestSimpleJNI::doTestDirectBuffer(JNIEnv * env, jclass, jByt
         static uint8_t bytes[] = { 1, 2 }; //this must exist forever
         java_direct_buffer<uint8_t> ret(bytes, size_to_java(std::size(bytes)));
         return ret.to_java(env).release();
+
+    NATIVE_EPILOG
+    return nullptr;
+}
+
+#if __cpp_lib_ranges >= 201911L
+    static_assert(std::ranges::contiguous_range<java_direct_buffer<jint>>);
+    static_assert(std::ranges::borrowed_range<java_direct_buffer<jint>>);
+    static_assert(std::ranges::view<java_direct_buffer<jint>>);
+#endif
+
+TEST_CASE( "testDirectBufferDefault" )
+{
+    java_direct_buffer<jint> buf;
+    CHECK(buf.empty());
+    CHECK(0 == buf.size());
+    CHECK(!buf.data());
+    CHECK(buf.begin() == buf.end());
+}
+
+#if __cpp_lib_ranges >= 201911L
+
+TEST_CASE( "testDirectBufferRanges" )
+{
+    jint ints[] = { 1, 2, 3, 4 };
+    auto make = [&]() { return java_direct_buffer<jint>(ints, size_to_java(std::size(ints))); };
+
+    //borrowed: algorithms on a temporary return real iterators rather than std::ranges::dangling
+    auto it = std::ranges::find(make(), 3);
+    static_assert(std::is_same_v<decltype(it), jint *>);
+    CHECK(ints + 2 == it);
+
+    //view: a temporary is used directly rather than wrapped in an owning view
+    auto dropped = std::views::drop(make(), 1);
+    static_assert(std::is_same_v<decltype(dropped), std::ranges::drop_view<java_direct_buffer<jint>>>);
+    CHECK(std::ranges::equal(dropped, std::vector<jint>{2, 3, 4}));
+
+    std::vector<jint> res;
+    std::ranges::copy(make() | std::views::reverse | std::views::take(2), std::back_inserter(res));
+    CHECK(res == std::vector<jint>{4, 3});
+}
+
+#endif
+
+TEST_CASE( "testDirectBufferOfInts" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+    CHECK_NOTHROW(java_classes::get<TestSimpleJNI>().testDirectBufferOfInts(env));
+}
+
+jByteBuffer JNICALL TestSimpleJNI::doTestDirectBufferOfInts(JNIEnv * env, jclass, jByteBuffer buffer)
+{
+    NATIVE_PROLOG
+
+        //capacity is 14 bytes: the trailing 2 bytes are not part of the view
+        java_direct_buffer<jint> buf(env, buffer);
+        auto expected = {1, 2, 3};
+        CHECK(3 == buf.size());
+        CHECK(std::equal(buf.begin(), buf.end(), expected.begin(), expected.end()));
+        CHECK(1 == buf.front());
+        CHECK(3 == buf.back());
+        CHECK(3 == buf.at(2));
+        CHECK_THROWS_AS(buf.at(3), std::out_of_range);
+        std::reverse(buf.begin(), buf.end());
+
+        static jint ints[] = { 10, 11 }; //this must exist forever
+        java_direct_buffer<jint> ret(ints, size_to_java(std::size(ints)));
+        auto ret_java = ret.to_java(env);
+
+        java_direct_buffer<jint> round_trip(env, ret_java);
+        CHECK(ints == round_trip.data());
+        CHECK(2 == round_trip.size());
+
+        return ret_java.release();
 
     NATIVE_EPILOG
     return nullptr;

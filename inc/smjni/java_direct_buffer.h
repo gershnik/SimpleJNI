@@ -22,6 +22,13 @@
 #include <smjni/java_exception.h>
 
 #include <stdexcept>
+#include <iterator>
+#include <utility>
+#include <type_traits>
+
+#if __cpp_lib_ranges >= 201911L
+    #include <ranges>
+#endif
 
 DEFINE_JAVA_TYPE(jByteBuffer, "java.nio.ByteBuffer")
 
@@ -41,11 +48,13 @@ namespace smjni
         
         typedef T value_type;
         typedef T & reference;
-        typedef T & const_reference;
+        typedef const T & const_reference;
         typedef T * pointer;
         typedef const T * const_pointer;
         
     public:
+        java_direct_buffer() = default;
+        
         constexpr java_direct_buffer(T * ptr, jlong size):
             m_ptr(ptr),
             m_size(size)  
@@ -136,21 +145,21 @@ namespace smjni
         {
             return this->m_size == 0;
         }
-        constexpr const value_type & operator[](jsize idx) const noexcept
+        constexpr const value_type & operator[](jlong idx) const noexcept
         {
             return this->m_ptr[idx];
         }
-        constexpr value_type & operator[](jsize idx) noexcept
+        constexpr value_type & operator[](jlong idx) noexcept
         {
             return this->m_ptr[idx];
         }
-        constexpr const value_type & at(jsize idx) const
+        constexpr const value_type & at(jlong idx) const
         {
             if (idx < 0 || idx >= this->m_size)
                 throw std::out_of_range("index out of range");
             return this->m_ptr[idx];
         }
-        constexpr value_type & at(jsize idx)
+        constexpr value_type & at(jlong idx)
         {
             if (idx < 0 || idx >= this->m_size)
                 throw std::out_of_range("index out of range");
@@ -191,8 +200,19 @@ namespace smjni
         }
     private:
         T * m_ptr = nullptr;
-        jlong m_size = 0;    
+        jlong m_size = 0;
     };
 }
+
+#if __cpp_lib_ranges >= 201911L
+
+    //java_direct_buffer does not own the memory it refers to
+    template<typename T>
+    inline constexpr bool std::ranges::enable_borrowed_range<smjni::java_direct_buffer<T>> = true;
+
+    template<typename T>
+    inline constexpr bool std::ranges::enable_view<smjni::java_direct_buffer<T>> = true;
+
+#endif
 
 #endif
