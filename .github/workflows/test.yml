@@ -55,12 +55,16 @@ jobs:
           }
 
           gcc_map = {
-            11: 'ubuntu-latest', 
-            12: 'ubuntu-latest', 
-            13: 'ubuntu-latest',
-            14: 'ubuntu-24.04'
+            #11: 'ubuntu-latest', 
+            #12: 'ubuntu-latest', 
+            #13: 'ubuntu-latest',
+            #14: 'ubuntu-24.04'
           }
           gcc_cont_map = {
+            11: 'gcc:11-bookworm'
+            12: 'gcc:12',
+            13: 'gcc:13',
+            14: 'gcc:14',
             15: 'gcc:15',
             16: 'gcc:16',
           }
