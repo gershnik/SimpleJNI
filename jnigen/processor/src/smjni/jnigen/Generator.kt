@@ -148,7 +148,7 @@ internal class Generator {
 
             when(javaEntity.type) {
                 JavaEntityType.Method, JavaEntityType.StaticMethod, JavaEntityType.Constructor -> {
-                    classHeader.write("    ${javaEntity.returnType} ${javaEntity.name}(JNIEnv * env")
+                    classHeader.write("    ${javaEntity.returnType} ${javaEntity.name.colliding}(JNIEnv * env")
                     for (i in 0 until javaEntity.argTypes.size) {
                         classHeader.write(", ${javaEntity.argTypes[i]} ${argNames[i + 1]}")
                     }
