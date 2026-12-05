@@ -155,6 +155,9 @@ internal class TypeMap(ctxt: Context, env: RoundEnvironment) {
                 }
                 arrayTypeName
             }
+            TypeKind.ERROR -> {
+                throw ProcessingException("Type $type cannot be resolved", (type as ErrorType).asElement())
+            }
             else -> {
                 error("Logic error: impossible type kind: ${type.kind.name}")
             }
