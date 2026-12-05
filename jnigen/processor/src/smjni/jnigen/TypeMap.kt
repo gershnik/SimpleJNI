@@ -196,8 +196,6 @@ internal class TypeMap(ctxt: Context, env: RoundEnvironment) {
 
     private fun nativeNameOf(el: TypeParameterElement): String {
         val bounds = el.bounds
-        if (bounds.size > 1)
-            return "jobject"
         return nativeNameOf(bounds[0])
     }
 

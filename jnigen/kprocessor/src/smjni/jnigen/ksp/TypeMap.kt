@@ -19,7 +19,10 @@ package smjni.jnigen.ksp
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
 
 @KspExperimental
@@ -53,8 +56,6 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
     private val _byFile = mutableMapOf<String, MutableList<JavaClassInfo>>()
     val classHeaders: Collection<String>
         get() = _byFile.keys
-
-    private val reportedUnmapped = mutableSetOf<String>()
 
     fun addJavaToCppMapping(qualifiedName: String, cppName: String) {
         _javaToCppNameMap[qualifiedName] = cppName
@@ -101,14 +102,21 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
                 arrayTypeName
             }
             else -> {
+                val decl = starProjection.declaration
+                if (decl is KSTypeParameter) {
+                    for (bound in decl.bounds) {
+                        val cur = bound.resolve()
+                        val curDecl = cur.declaration
+                        if (curDecl is KSClassDeclaration && curDecl.classKind == ClassKind.CLASS)
+                            return nativeNameOf(cur)
+                    }
+                    val first = decl.bounds.first().resolve()
+                    return nativeNameOf(first)
+                }
                 val javaName = resolver.getJavaNameOfKotlinType(starProjection.declaration)
                 _javaToCppNameMap.computeIfAbsent(javaName) {
                     val typeName = (type.declaration.qualifiedName ?: type.declaration.simpleName).asString()
-                    if (!reportedUnmapped.contains(typeName)) {
-                        logger.logging("Type $typeName is not exposed to SimpleJNI and will be represented as jobject")
-                        reportedUnmapped.add(typeName)
-                    }
-                    "jobject"
+                    throw ProcessingException("$typeName is not exposed to C++ via annotation or command line", decl)
                 }
             }
         }

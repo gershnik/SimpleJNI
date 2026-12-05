@@ -21,12 +21,21 @@ public:
         { m_primitiveArrays(env, self, byteArray, charArray, boolArray, shortArray, intArray, longArray, floatArray, doubleArray); }
     void objectArrays(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jobjectArray> & objArray, const smjni::auto_java_ref<jstringArray> & stringArray, const smjni::auto_java_ref<jthrowableArray> & throwableArray, const smjni::auto_java_ref<jclassArray> & clsArray, const smjni::auto_java_ref<jByteBufferArray> & byteBufferArray) const
         { m_objectArrays(env, self, objArray, stringArray, throwableArray, clsArray, byteBufferArray); }
+    void singleBound(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
+        { m_singleBound(env, self, arg); }
+    void multipleBounds(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
+        { m_multipleBounds(env, self, arg); }
+    void classBoundNotFirst(JNIEnv * env, const smjni::auto_java_ref<jTypes> & self, const smjni::auto_java_ref<jthrowable> & arg) const
+        { m_classBoundNotFirst(env, self, arg); }
 private:
     const smjni::java_method<void, jTypes, jbyte, jchar, jboolean, jshort, jint, jlong, jfloat, jdouble> m_primitives;
     const smjni::java_method<void, jTypes, jByte, jChar, jBool, jShort, jInteger, jLong, jFloat, jDouble> m_nullablePrimitives;
     const smjni::java_method<void, jTypes, jobject, jstring, jthrowable, jclass, jByteBuffer> m_objects;
     const smjni::java_method<void, jTypes, jbyteArray, jcharArray, jbooleanArray, jshortArray, jintArray, jlongArray, jfloatArray, jdoubleArray> m_primitiveArrays;
     const smjni::java_method<void, jTypes, jobjectArray, jstringArray, jthrowableArray, jclassArray, jByteBufferArray> m_objectArrays;
+    const smjni::java_method<void, jTypes, jthrowable> m_singleBound;
+    const smjni::java_method<void, jTypes, jthrowable> m_multipleBounds;
+    const smjni::java_method<void, jTypes, jthrowable> m_classBoundNotFirst;
 
 };
 
@@ -37,7 +46,10 @@ inline Types_class::Types_class(JNIEnv * env):
     m_nullablePrimitives(env, *this, "nullablePrimitives"),
     m_objects(env, *this, "objects"),
     m_primitiveArrays(env, *this, "primitiveArrays"),
-    m_objectArrays(env, *this, "objectArrays")
+    m_objectArrays(env, *this, "objectArrays"),
+    m_singleBound(env, *this, "singleBound"),
+    m_multipleBounds(env, *this, "multipleBounds"),
+    m_classBoundNotFirst(env, *this, "classBoundNotFirst")
 {}
 
 #endif
