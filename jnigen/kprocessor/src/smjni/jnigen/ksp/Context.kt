@@ -60,6 +60,8 @@ internal class Context(private val env: SymbolProcessorEnvironment, private val 
                 val javaName = match.groups[1]!!.value
                 val stem = match.groups[2]?.value ?: ""
                 exposeMap[javaName] = stem
+            } else {
+                env.logger.error("JNIGen: Invalid entry \"$exposed\" in ${Options.EXPOSE_EXTRA.externalName}")
             }
         }
         exposeMap
