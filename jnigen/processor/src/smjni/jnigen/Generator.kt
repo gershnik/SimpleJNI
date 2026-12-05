@@ -25,6 +25,7 @@ import java.nio.file.StandardCopyOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.*
+import java.util.stream.Collectors
 import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 
@@ -357,12 +358,15 @@ internal class Generator {
 
         if (context.ownDestPath) {
 
-            val written = setOf(context.outputListName, context.headerName, context.allHeaderName) + headers.toSet()
-            Files.list(Path(context.destPath)).use { stream ->
-                    stream
-                        .filter { !it.isDirectory() && !written.contains(it.fileName.toString()) }
-                        .forEach { Files.delete(it) }
+            val destDir = Path(context.destPath).normalize()
+            val written = (listOf(context.outputListName, context.headerName, context.allHeaderName) + headers)
+                .map { destDir.resolve(it).normalize() }.toSet()
+            val stale = Files.walk(destDir).use { stream ->
+                stream
+                    .filter { !it.isDirectory() && !written.contains(it) }
+                    .collect(Collectors.toList())
             }
+            stale.forEach { Files.delete(it) }
         }
 
         context.print("JNIGen: Generating ${context.outputListName}:" +
