@@ -1,2 +1,3 @@
 samples/** linguist-documentation
 jnigen/test_data/** linguist-generated
+inc/**/*.h linguist-language=C++
