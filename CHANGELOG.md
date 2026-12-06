@@ -23,6 +23,7 @@ previously erroneous or "works-only-by-accident" code are not specifically marke
   `DEFINE_ARRAY_JAVA_TYPE` and `DEFINE_JAVA_BASE_DERIVED` in the namespace of your choice.
 * Fixed a small memory leak in Java exception handling code.
 * Java arrays of arrays (i.e. multi-dimensional arrays) are now properly supported.
+* New `jdynamic_cast` call to perform runtime type conversion.
 * `java_method::call_non_virtual` now enforces the base-derived relationship between the class it is invoked on
   and the object passed in.
 * `java_class<jclass>` now compiles and works.
