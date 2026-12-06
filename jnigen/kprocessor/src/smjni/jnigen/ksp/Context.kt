@@ -34,7 +34,8 @@ internal class Context(private val env: SymbolProcessorEnvironment, private val 
         EXPOSE_ANNOTATION_NAME("smjni.jnigen.expose.annotation.name", "smjni.jnigen.ExposeToNative"),
         CALLED_ANNOTATION_NAME("smjni.jnigen.called.annotation.name", "smjni.jnigen.CalledByNative"),
         CTOR_NAME("smjni.jnigen.ctor.name", "ctor"),
-        PRINT_TO_STDOUT("smjni.jnigen.print.to.stdout", "false");
+        PRINT_TO_STDOUT("smjni.jnigen.print.to.stdout", "false"),
+        CPP_NAMESPACE("smjni.jnigen.cpp.namespace", "");
 
         fun extract(env: SymbolProcessorEnvironment): String {
 
@@ -69,6 +70,7 @@ internal class Context(private val env: SymbolProcessorEnvironment, private val 
 
     val destPath: String = File(Options.DEST_PATH.extract(env)).absolutePath
     val ownDestPath = Options.OWN_DEST_PATH.extract(env) == "true"
+    val cppNamespace = Options.CPP_NAMESPACE.extract(env)
 
     private val printToStdOut = Options.PRINT_TO_STDOUT.extract(env) == "true"
 

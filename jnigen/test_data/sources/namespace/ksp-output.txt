@@ -1,0 +1,6 @@
+JNIGen: Discovered KBase
+JNIGen: Discovered KClass
+JNIGen: Generating type_mapping.h:  written
+JNIGen: Generating KClass_class.h:  written
+JNIGen: Generating all_classes.h:  written
+JNIGen: Generating outputs.txt:  written
