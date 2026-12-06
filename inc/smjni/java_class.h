@@ -169,9 +169,8 @@ namespace smjni
     std::weak_ptr<internal::java_class_holder> java_class<T>::s_holder;
 
 
-    template<typename Dest, typename Source, typename Traits>
-    std::enable_if_t<is_java_castable_v<Dest, jobject> && is_java_castable_v<Source, jobject>,
-    local_java_ref<Dest>> jdynamic_cast(JNIEnv * env, const java_class<Dest> & cls, const java_ref<Source, Traits> & src)
+    template<typename Dest>
+    local_java_ref<Dest> jdynamic_cast(JNIEnv * env, const java_class<Dest> & cls, const auto_java_ref<jobject> & src)
     {
         jobject obj = src.c_ptr();
         if (!obj || !cls.is_instance_of(env, obj))

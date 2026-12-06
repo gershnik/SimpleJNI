@@ -726,8 +726,6 @@ TEST_CASE( "conversions" )
 
         global_java_ref<jBase> global_base = derived;                     // other source kinds
         REQUIRE(same_object(env, jdynamic_cast(env, derived_class, global_base).c_ptr(), derived.c_ptr()));
-        weak_java_ref<jBase> weak_base = derived;
-        REQUIRE(same_object(env, jdynamic_cast(env, derived_class, weak_base).c_ptr(), derived.c_ptr()));
         auto_java_ref<jBase> auto_base = derived;
         REQUIRE(same_object(env, jdynamic_cast(env, derived_class, auto_base).c_ptr(), derived.c_ptr()));
 
