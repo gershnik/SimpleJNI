@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [4.0] - 2026-12-05
+
 This is a major release. There are quite a few changes in it, and some might break existing code.
 Changes that can break previously _correct_ code are marked with "(Breaking)". Changes that can break
 previously erroneous or "works-only-by-accident" code are not specifically marked.
@@ -263,3 +265,4 @@ See [Integration](https://github.com/gershnik/SimpleJNI/wiki/Integrating-JniGen)
 [3.16]: https://github.com/gershnik/SimpleJNI/releases/3.16
 [3.17]: https://github.com/gershnik/SimpleJNI/releases/3.17
 [3.18]: https://github.com/gershnik/SimpleJNI/releases/3.18
+[4.0]: https://github.com/gershnik/SimpleJNI/releases/4.0
