@@ -45,6 +45,7 @@ previously erroneous or "works-only-by-accident" code are not specifically marke
 * `java_size_to_cpp` now accepts any signed integral type including `jlong`. It no longer accepts unsigned
   types. Previously these were silently coerced with potentially very bad results.
 * There is a new `size_to_java_long` conversion function to safely convert from `size_t` to `jlong` sizes.
+* CMake version 3.21 or greater is now required to build the native code.
 * All internal macros that are visible to user code are now prefixed with `SMJNI_` to avoid potential
   macro clashes.
 * Missing spaces added to log messages for internal errors.
@@ -75,6 +76,8 @@ previously erroneous or "works-only-by-accident" code are not specifically marke
 * Improperly formatted `smjni.jnigen.expose.extra` parameters now produce errors instead of being 
   silently ignored.
 * Processors now properly clean up files in nested subdirectories of their destination path.
+* Updated dependencies.
+* KSP code generator is now built with KSP 2.3.15.
 
 
 ## [3.18] - 2026-10-15
