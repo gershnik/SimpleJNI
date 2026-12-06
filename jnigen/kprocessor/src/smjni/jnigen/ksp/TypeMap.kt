@@ -19,8 +19,12 @@ package smjni.jnigen.ksp
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
+import com.google.devtools.ksp.symbol.Modifier
 
 @KspExperimental
 internal class TypeMap(private val resolver: Resolver, private val logger: KSPLogger) {
@@ -42,6 +46,17 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
         Pair("kotlin.DoubleArray",  "jdoubleArray")
     )
 
+    private val _boxedPrimitivesMap = mapOf(
+        Pair("kotlin.Boolean", "java.lang.Boolean"),
+        Pair("kotlin.Byte",    "java.lang.Byte"),
+        Pair("kotlin.Char",    "java.lang.Character"),
+        Pair("kotlin.Short",   "java.lang.Short"),
+        Pair("kotlin.Int",     "java.lang.Integer"),
+        Pair("kotlin.Long",    "java.lang.Long"),
+        Pair("kotlin.Float",   "java.lang.Float"),
+        Pair("kotlin.Double",  "java.lang.Double")
+    )
+
     private val _exposedClasses = mutableMapOf<JavaClassInfo, ClassContent>()
     val exposedClasses: Map<JavaClassInfo, ClassContent>
         get() = _exposedClasses
@@ -53,8 +68,6 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
     private val _byFile = mutableMapOf<String, MutableList<JavaClassInfo>>()
     val classHeaders: Collection<String>
         get() = _byFile.keys
-
-    private val reportedUnmapped = mutableSetOf<String>()
 
     fun addJavaToCppMapping(qualifiedName: String, cppName: String) {
         _javaToCppNameMap[qualifiedName] = cppName
@@ -87,28 +100,47 @@ internal class TypeMap(private val resolver: Resolver, private val logger: KSPLo
             resolver.builtIns.longType       -> "jlong"
             resolver.builtIns.floatType      -> "jfloat"
             resolver.builtIns.doubleType     -> "jdouble"
-            resolver.builtIns.nothingType    -> "void"
             resolver.builtIns.unitType       -> "void"
             resolver.builtIns.anyType        -> "jobject"
             resolver.builtIns.arrayType -> {
 
                 val itemTypeReference = type.arguments.first().type!!
-                val itemTypeName = nativeNameOf(itemTypeReference.resolve())
+                val primitive = isPrimitive(itemTypeReference)
+                val itemTypeName = if (primitive) {
+                    val decl = itemTypeReference.resolve().declaration
+                    val javaName = _boxedPrimitivesMap[decl.qualifiedName!!.asString()]!!
+                    _javaToCppNameMap.computeIfAbsent(javaName) {
+                        val typeName = (decl.qualifiedName ?: decl.simpleName).asString()
+                        throw ProcessingException("$typeName (Java name: $javaName) is not exposed to C++ via annotation or command line", decl)
+                    }
+                } else {
+                    nativeNameOf(itemTypeReference.resolve())
+                }
                 val arrayTypeName = "${itemTypeName}Array"
-                if (!isPrimitive(itemTypeReference) && itemTypeName != "jobject") {
+                if (itemTypeName != "jobject") {
                     _exposedArrays.add(itemTypeName)
                 }
                 arrayTypeName
             }
             else -> {
+                val decl = starProjection.declaration
+                if (decl is KSTypeParameter) {
+                    for (bound in decl.bounds) {
+                        val cur = bound.resolve()
+                        val curDecl = cur.declaration
+                        if (curDecl is KSClassDeclaration && curDecl.classKind == ClassKind.CLASS)
+                            return nativeNameOf(cur)
+                    }
+                    val first = decl.bounds.first().resolve()
+                    return nativeNameOf(first)
+                }
+                if (decl is KSClassDeclaration && (Modifier.VALUE in decl.modifiers || Modifier.INLINE in decl.modifiers)) {
+                    throw ProcessingException("Value class ${(decl.qualifiedName ?: decl.simpleName).asString()} cannot be used from C++", decl)
+                }
                 val javaName = resolver.getJavaNameOfKotlinType(starProjection.declaration)
                 _javaToCppNameMap.computeIfAbsent(javaName) {
                     val typeName = (type.declaration.qualifiedName ?: type.declaration.simpleName).asString()
-                    if (!reportedUnmapped.contains(typeName)) {
-                        logger.logging("Type $typeName is not exposed to SimpleJNI and will be represented as jobject")
-                        reportedUnmapped.add(typeName)
-                    }
-                    "jobject"
+                    throw ProcessingException("$typeName (Java name: $javaName) is not exposed to C++ via annotation or command line", decl)
                 }
             }
         }

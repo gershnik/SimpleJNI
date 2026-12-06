@@ -24,7 +24,7 @@ java_field_id_base java_field_id_base::get(JNIEnv * jenv, jclass clazz, const ch
     if (!ret)
     {
         java_exception::check(jenv);
-        THROW_JAVA_PROBLEM("Unable to get field %s with signature %s", name, signature);
+        SMJNI_THROW_JAVA_PROBLEM("Unable to get field %s with signature %s", name, signature);
     }
     return ret;
 }
@@ -35,7 +35,7 @@ java_field_id_base java_field_id_base::get_static(JNIEnv * jenv, jclass clazz, c
     if (!ret)
     {
         java_exception::check(jenv);
-        THROW_JAVA_PROBLEM("Unable to get static field %s with signature %s", name, signature);
+        SMJNI_THROW_JAVA_PROBLEM("Unable to get static field %s with signature %s", name, signature);
     }
     return ret;
 }

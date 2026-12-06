@@ -68,7 +68,7 @@ static std::string print_to_string(const char * format, va_list vl)
     
     std::string message = print_to_string(format, vl);
     va_end(vl);
-    message += "at ";
+    message += " at ";
     message += file_line;
     throw std::runtime_error(message);
 }

@@ -34,7 +34,8 @@ internal class Context(env: ProcessingEnvironment) {
         EXPOSE_ANNOTATION_NAME("smjni.jnigen.expose.annotation.name", "smjni.jnigen.ExposeToNative"),
         CALLED_ANNOTATION_NAME("smjni.jnigen.called.annotation.name", "smjni.jnigen.CalledByNative"),
         CTOR_NAME("smjni.jnigen.ctor.name", "ctor"),
-        PRINT_TO_STDOUT("smjni.jnigen.print.to.stdout", "true");
+        PRINT_TO_STDOUT("smjni.jnigen.print.to.stdout", "true"),
+        CPP_NAMESPACE("smjni.jnigen.cpp.namespace", "");
 
         fun extract(env: ProcessingEnvironment): String {
 
@@ -53,6 +54,7 @@ internal class Context(env: ProcessingEnvironment) {
     val exposedAnnotation = Options.EXPOSE_ANNOTATION_NAME.extract(env)
     val calledByNativeAnnotation = Options.CALLED_ANNOTATION_NAME.extract(env)
     val ctorName = Options.CTOR_NAME.extract(env)
+    val cppNamespace = Options.CPP_NAMESPACE.extract(env)
     private val printToStdOut = Options.PRINT_TO_STDOUT.extract(env) == "true"
 
     init {
@@ -66,6 +68,9 @@ internal class Context(env: ProcessingEnvironment) {
                 val javaName = match.groups[1]!!.value
                 val stem = match.groups[2]?.value ?: ""
                 exposeMap[javaName] = stem
+            } else {
+                messager.printMessage(Diagnostic.Kind.ERROR,
+                    "Invalid entry \"$exposed\" in ${Options.EXPOSE_EXTRA.externalName}")
             }
         }
         exposeExtra = exposeMap

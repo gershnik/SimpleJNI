@@ -30,6 +30,11 @@ namespace smjni
 {
     namespace internal
     {
+        #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+            #pragma GCC diagnostic push
+            #pragma GCC diagnostic ignored "-Wstringop-overread"
+        #endif
+        
         template<typename T>
         const char * java_field_signature()
         {
@@ -45,6 +50,10 @@ namespace smjni
             static constexpr const auto sig = (make_string_array("(") + ... + java_type_traits<ArgType>::signature()) + make_string_array(")") + java_type_traits<ReturnType>::signature();
             return sig.c_str();
         }
+
+        #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11
+            #pragma GCC diagnostic pop
+        #endif
     
         class java_class_holder
         {
@@ -110,8 +119,9 @@ namespace smjni
             return {name_type(name), signature_type(signature), (method_type)func};
         }
 
-        template<typename ReturnType, typename... ArgType>
-        static JNINativeMethod bind_native(const char * name, ReturnType (JNICALL *func)(JNIEnv *, T, ArgType...)) noexcept
+        template<typename ReturnType, typename... ArgType, typename U = T>
+        static std::enable_if_t<!std::is_same_v<U, jclass>,
+        JNINativeMethod> bind_native(const char * name, ReturnType (JNICALL *func)(JNIEnv *, T, ArgType...)) noexcept
         {
             using name_type = decltype(JNINativeMethod::name);
             using signature_type = decltype(JNINativeMethod::signature);
@@ -128,7 +138,7 @@ namespace smjni
             if (res != 0)
             {
                 java_exception::check(jenv);
-                THROW_JAVA_PROBLEM("unable to register native methods, error %d", res);
+                SMJNI_THROW_JAVA_PROBLEM("unable to register native methods, error %d", res);
             }
         }
         
@@ -157,6 +167,16 @@ namespace smjni
     std::mutex java_class<T>::s_holder_mutex;
     template<typename T>
     std::weak_ptr<internal::java_class_holder> java_class<T>::s_holder;
+
+
+    template<typename Dest>
+    local_java_ref<Dest> jdynamic_cast(JNIEnv * env, const java_class<Dest> & cls, const auto_java_ref<jobject> & src)
+    {
+        jobject obj = src.c_ptr();
+        if (!obj || !cls.is_instance_of(env, obj))
+            return nullptr;
+        return jref(env, static_cast<Dest>(obj));
+    }
 }
 
 #endif	//HEADER_JAVA_CLASS_H_INCLUDED

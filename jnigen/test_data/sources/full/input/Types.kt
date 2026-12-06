@@ -26,6 +26,19 @@ class Types {
     fun objectArrays(objArray: Array<Any>, stringArray: Array<String>, throwableArray: Array<Throwable>,
                      clsArray: Array<Class<*>>, byteBufferArray: Array<ByteBuffer>) {}
 
+    @CalledByNative
+    fun <T : Throwable> singleBound(arg: T) {}
+
+    @CalledByNative
+    fun <T> multipleBounds(arg: T) where T : Throwable, T : Runnable {}
+
+    @CalledByNative
+    fun <T> classBoundNotFirst(arg: T) where T : Runnable, T : Throwable {}
+
+    @CalledByNative
+    fun boxedArrays(byteArray: Array<Byte>, charArray: Array<Char>, boolArray: Array<Boolean>, shortArray: Array<Short>,
+                    intArray: Array<Int>, longArray: Array<Long>, floatArray: Array<Float>, doubleArray: Array<Double>) {}
+
 //    @CalledByNative
 //    fun unmapped(arg: Unmapped) {}
 }

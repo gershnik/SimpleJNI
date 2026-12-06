@@ -17,7 +17,7 @@
 
 package smjni.jnigen
 
-internal class UniqueName(val original: String, private val value: String) {
+internal class UniqueName(val original: String, val colliding: String, private val value: String) {
 
     override fun toString(): String {
         return value
@@ -61,7 +61,7 @@ internal class NameTable {
                     else "")
 
         val count = nameCounts.merge(sanitized, 1, Int::plus)!!
-        return UniqueName(name, sanitized + if (count > 1) "${count - 1}" else "")
+        return UniqueName(name, sanitized, sanitized + if (count > 1) "${count - 1}" else "")
     }
 
 }

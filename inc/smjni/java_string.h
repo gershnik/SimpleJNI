@@ -39,7 +39,7 @@ namespace smjni
         if (!ret)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java string");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java string");
         }
         return jattach(env, ret);
     }
@@ -50,7 +50,7 @@ namespace smjni
     inline local_java_ref<jstring> java_string_create(JNIEnv * env, const char16_t * str, size_t size)
         { return java_string_create(env, (const jchar *)str, size_to_java(size)); }
     inline local_java_ref<jstring> java_string_create(JNIEnv * env, const char16_t * str)
-        { return java_string_create(env, (const jchar *)str, size_to_java(std::char_traits<char16_t>::length(str))); }
+        { return java_string_create(env, (const jchar *)str, str ? size_to_java(std::char_traits<char16_t>::length(str)) : 0); }
     
     local_java_ref<jstring> java_string_create(JNIEnv * env, const char * str, size_t size);
     
@@ -96,7 +96,7 @@ namespace smjni
         if (ret < 0)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("invalid string size");
+            SMJNI_THROW_JAVA_PROBLEM("invalid string size");
         }
         return ret;
     }
@@ -115,10 +115,11 @@ namespace smjni
         template<std::ranges::contiguous_range R>
         requires((std::is_same_v<std::ranges::range_value_t<R>, jchar> ||
                     std::is_same_v<std::ranges::range_value_t<R>, char16_t>) &&
+                 std::ranges::borrowed_range<R> &&
                  !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>)
         void java_string_get_region(JNIEnv * env, 
                                     const auto_java_ref<jstring> & str, 
-                                    jsize start, R & range)
+                                    jsize start, R && range)
             { java_string_get_region(env, str, start, size_to_java(std::size(range)), std::data(range)); }
 
     #endif
@@ -148,9 +149,13 @@ namespace smjni
             if (!m_data)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot access java string");
+                SMJNI_THROW_JAVA_PROBLEM("cannot access java string");
             }
         }
+        //don't pass temporaries to java_string_access!!!
+        template<typename Traits>
+        java_string_access(JNIEnv * env, java_ref<jstring, Traits> && str) = delete;
+
         java_string_access(const java_string_access &) = delete;
         java_string_access & operator=(const java_string_access &) = delete;
 

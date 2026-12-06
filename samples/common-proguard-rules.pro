@@ -1,3 +1,5 @@
+-keep @smjni.jnigen.ExposeToNative class *
+
 -keepclasseswithmembers class * {
    @smjni.jnigen.CalledByNative <methods>;
 }

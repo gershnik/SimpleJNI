@@ -102,11 +102,23 @@ TEST_CASE( "testJavaRefProperties" )
             using Y = std::decay_t<decltype(*y)>;
 
             INFO("Conversion to " << demangle(typeid(T).name()) << "\nfrom " << demangle(typeid(Y).name()));
-            CHECK((std::is_nothrow_constructible_v<T, Y>));
-            CHECK((std::is_nothrow_constructible_v<T, Y&&>));
-            CHECK((std::is_nothrow_constructible_v<T, const Y&>));
-            CHECK((std::is_nothrow_constructible_v<T, Y&>));
-            CHECK((std::is_nothrow_constructible_v<T, const Y&&>));
+            if constexpr (std::is_same_v<T, auto_java_ref<jobject>> && std::is_same_v<Y, weak_java_ref<jobject>>)
+            {
+                //weak -> auto is forbidden
+                CHECK_FALSE((std::is_constructible_v<T, Y>));
+                CHECK_FALSE((std::is_constructible_v<T, Y&&>));
+                CHECK_FALSE((std::is_constructible_v<T, const Y&>));
+                CHECK_FALSE((std::is_constructible_v<T, Y&>));
+                CHECK_FALSE((std::is_constructible_v<T, const Y&&>));
+            }
+            else
+            {
+                CHECK((std::is_nothrow_constructible_v<T, Y>));
+                CHECK((std::is_nothrow_constructible_v<T, Y&&>));
+                CHECK((std::is_nothrow_constructible_v<T, const Y&>));
+                CHECK((std::is_nothrow_constructible_v<T, Y&>));
+                CHECK((std::is_nothrow_constructible_v<T, const Y&&>));
+            }
             //ASSERT_TRUE((std::is_nothrow_constructible_v<auto_java_ref<jobject>, auto_java_ref<jstring>>));
             //ASSERT_TRUE((std::is_nothrow_constructible_v<auto_java_ref<jobject>, auto_java_ref<jstring>&&>));
 

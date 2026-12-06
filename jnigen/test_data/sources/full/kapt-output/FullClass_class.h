@@ -47,7 +47,7 @@ public:
         { return m_ctor(env, *this, str, i); }
     smjni::local_java_ref<jMiddle> func(JNIEnv * env, const smjni::auto_java_ref<jFullClass> & self, jdouble d, jfloat f, const smjni::auto_java_ref<jthrowable> & ex) const
         { return m_func(env, self, d, f, ex); }
-    void func1(JNIEnv * env, const smjni::auto_java_ref<jFullClass> & self, jdouble d, jfloat f) const
+    void func(JNIEnv * env, const smjni::auto_java_ref<jFullClass> & self, jdouble d, jfloat f) const
         { m_func1(env, self, d, f); }
     void v_irtual(JNIEnv * env, const smjni::auto_java_ref<jFullClass> & self) const
         { m_v_irtual(env, self); }

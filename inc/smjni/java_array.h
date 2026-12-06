@@ -22,6 +22,7 @@
 #include <smjni/java_ref.h>
 
 #include <stdexcept>
+#include <algorithm>
 
 #if __cpp_lib_ranges >= 201911L
     #include <ranges>
@@ -93,18 +94,18 @@ namespace smjni
             friend class java_array_access;
         public:
             operator local_java_ref<element_type>() const
-            {
-                return jattach(m_parent->m_env, m_parent->get(m_idx));
-            }
-            void operator=(element_type el)
-            {
-                m_parent->set(m_idx, el);
-            }
-            void operator=(const local_java_ref<element_type> & el)
-            {
-                m_parent->set(m_idx, el.c_ptr());
-            }
-            friend void swap(proxy lhs, proxy rhs) noexcept //proxy is a "reference", this is a swap for referrent
+                { return jattach(m_parent->m_env, m_parent->get(m_idx)); }
+            void operator=(element_type el) const
+                { m_parent->set(m_idx, el); }
+            void operator=(const local_java_ref<element_type> & el) const
+                { m_parent->set(m_idx, el.c_ptr()); }
+            
+            //proxy is a "reference", assign the referrent 
+            void operator=(const proxy & src) const
+                { *this = local_java_ref<element_type>(src); }
+
+            //proxy is a "reference", swap the referrent
+            friend void swap(proxy lhs, proxy rhs) noexcept
             {
                 local_java_ref<element_type> temp = lhs;
                 lhs = local_java_ref<element_type>(rhs);
@@ -319,6 +320,9 @@ namespace smjni
         java_array_access(JNIEnv * env, const auto_java_ref<T> & array):
             java_array_access_base<T>(env, array)
         {}
+        //don't pass temporaries to java_array_access!!!
+        template<typename Traits>
+        java_array_access(JNIEnv * env, java_ref<T, Traits> && array) = delete;
 
         java_array_access(java_array_access && src) noexcept:
             java_array_access_base<T>(std::move(src))
@@ -427,9 +431,12 @@ namespace smjni
             if (array && !this->m_data)
             {
                 java_exception::check(env);
-                THROW_JAVA_PROBLEM("cannot access java array");
+                SMJNI_THROW_JAVA_PROBLEM("cannot access java array");
             }
         }
+        //don't pass temporaries to java_array_access!!!
+        template<typename Traits>
+        java_array_access(JNIEnv * env, java_ref<T, Traits> && array) = delete;
         
         java_array_access(java_array_access && src) noexcept:
             java_array_access_base<T>(std::move(src)),
@@ -531,7 +538,7 @@ namespace smjni
         if (!ret)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java array");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java array");
         }
         return jattach(env, ret);
     }   
@@ -544,7 +551,7 @@ namespace smjni
         if (!array)
         {
             java_exception::check(env);
-            THROW_JAVA_PROBLEM("cannot create java array");
+            SMJNI_THROW_JAVA_PROBLEM("cannot create java array");
         }
         return jattach(env, array);
     }
@@ -554,10 +561,11 @@ namespace smjni
     #if __cpp_lib_ranges < 201911L
 
         template<typename T, typename It>  
-        std::enable_if_t<!std::is_convertible<T, jobject>::value,  
+        std::enable_if_t<!std::is_convertible<T, jobject>::value &&
+                         std::is_convertible_v<typename std::iterator_traits<It>::iterator_category, std::forward_iterator_tag>,  
         local_java_ref<java_array_type_of_t<T>>> java_array_create(JNIEnv * env, It first, It last)
         {
-            auto res = java_array_create<T>(env, size_to_java(last - first));
+            auto res = java_array_create<T>(env, size_to_java(std::distance(first, last)));
             java_array_access<java_array_type_of_t<T>> res_access(env, res.c_ptr());
             std::copy(first, last, res_access.begin());
             res_access.commit(true);
@@ -565,24 +573,24 @@ namespace smjni
         }
 
     #else
-        template<typename T, typename It1, std::sentinel_for<It1> It2>  
+        template<typename T, std::forward_iterator It1, std::sentinel_for<It1> It2>  
         requires(!std::is_convertible_v<T, jobject> &&
                  std::is_convertible_v<std::iter_reference_t<It1>, T>)
         local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, It1 first, It2 last)
         {
-            auto res = java_array_create<T>(env, size_to_java(last - first));
+            auto res = java_array_create<T>(env, size_to_java(std::ranges::distance(first, last)));
             java_array_access<java_array_type_of_t<T>> res_access(env, res.c_ptr());
-            std::copy(first, last, res_access.begin());
+            std::ranges::copy(first, last, res_access.begin());
             res_access.commit(true);
             return res;
         }
 
 
-        template<typename T, std::ranges::input_range R>
+        template<typename T, std::ranges::forward_range R>
         requires(!std::is_convertible_v<T, jobject> &&
                  std::is_convertible_v<std::ranges::range_reference_t<R>, T>)
-        inline local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, const R & range)
-            { return java_array_create<T>(env, std::begin(range), std::end(range)); }
+        inline local_java_ref<java_array_type_of_t<T>> java_array_create(JNIEnv * env, R && range)
+            { return java_array_create<T>(env, std::ranges::begin(range), std::ranges::end(range)); }
 
     #endif
 
@@ -613,10 +621,11 @@ namespace smjni
 
         template<std::ranges::contiguous_range R>
         requires(!std::is_convertible_v<std::ranges::range_value_t<R>, jobject> &&
+                 std::ranges::borrowed_range<R> &&
                  !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>)
         void java_array_get_region(JNIEnv * env, 
                                    const auto_java_ref<java_array_type_of_t<std::ranges::range_value_t<R>>> & array, 
-                                   jsize start, R & range)
+                                   jsize start, R && range)
             { java_array_get_region(env, array, start, size_to_java(std::size(range)), std::data(range)); }
 
     #endif

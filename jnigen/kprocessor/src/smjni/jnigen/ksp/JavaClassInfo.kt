@@ -30,7 +30,10 @@ internal class JavaClassInfo private constructor(val qualifiedJavaClassName: Str
                                            val returnType: KSType, val parameters: List<KSValueParameter>) {
 
         constructor(context: Context, function: KSFunctionDeclaration) : this(
-            context.getJvmName(function) ?: throw ProcessingException("Function ${function.simpleName.asString()} has no Java representation", function),
+            if (Modifier.SUSPEND in function.modifiers)
+                throw ProcessingException("Suspend function ${function.simpleName.asString()} cannot be used from C++", function)
+            else
+                context.getJvmName(function) ?: throw ProcessingException("Function ${function.simpleName.asString()} has no Java representation", function),
             function.extensionReceiver,
             function.returnType?.resolve() ?: throw ProcessingException("Return type of ${function.simpleName.asString()} not available", function),
             function.parameters
@@ -51,13 +54,20 @@ internal class JavaClassInfo private constructor(val qualifiedJavaClassName: Str
         )
     }
 
-    sealed class ExposedEntity(val isStatic: Boolean)
+    sealed class ExposedEntity(val isStatic: Boolean) {
+        //where to report errors related to this entity
+        abstract val location: KSDeclaration
+    }
 
     class NativeFunction(private val declaration: KSFunctionDeclaration, isStatic: Boolean) : ExposedEntity(isStatic) {
+
+        override val location: KSDeclaration get() = declaration
 
         fun getCallableInfo(context: Context) = CallableInfo(context, declaration)
     }
     class Function(private val declaration: KSFunctionDeclaration, val calledByNative: KSAnnotation, isStatic: Boolean) : ExposedEntity(isStatic) {
+
+        override val location: KSDeclaration get() = declaration
 
         fun getCallableInfo(context: Context) = CallableInfo(context, declaration)
 
@@ -69,12 +79,16 @@ internal class JavaClassInfo private constructor(val qualifiedJavaClassName: Str
     }
     class Getter(private val declaration: KSPropertyGetter, val calledByNative: KSAnnotation, isStatic: Boolean) : ExposedEntity(isStatic) {
 
+        override val location: KSDeclaration get() = declaration.receiver
+
         fun getCallableInfo(context: Context) = CallableInfo(context, declaration)
 
         val isOpen : Boolean
             get() = declaration.receiver.isOpen()
     }
     class Setter(private val declaration: KSPropertySetter, val calledByNative: KSAnnotation, isStatic: Boolean) : ExposedEntity(isStatic) {
+
+        override val location: KSDeclaration get() = declaration.receiver
 
         fun getCallableInfo(context: Context) = CallableInfo(context, declaration)
 
@@ -84,6 +98,8 @@ internal class JavaClassInfo private constructor(val qualifiedJavaClassName: Str
 
     class Field(private val declaration: KSPropertyDeclaration, isStatic: Boolean) : ExposedEntity(isStatic) {
 
+        override val location: KSDeclaration get() = declaration
+
         val type: KSType get() = declaration.type.resolve()
         val isMutable : Boolean get() = declaration.isMutable && !declaration.modifiers.contains(Modifier.FINAL)
 
@@ -91,6 +107,9 @@ internal class JavaClassInfo private constructor(val qualifiedJavaClassName: Str
     }
 
     class EnumEntry(private val declaration: KSClassDeclaration) : ExposedEntity(true) {
+
+        override val location: KSDeclaration get() = declaration
+
         val type: KSType get() = (declaration.parentDeclaration!! as KSClassDeclaration).asStarProjectedType()
         val jvmName : String get() = declaration.simpleName.asString()
     }

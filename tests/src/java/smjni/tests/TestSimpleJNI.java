@@ -23,6 +23,7 @@ import smjni.jnigen.CalledByNative;
 import smjni.jnigen.ExposeToNative;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -171,6 +172,26 @@ public class TestSimpleJNI  {
     }
 
     private static native ByteBuffer doTestDirectBuffer(ByteBuffer buffer);
+
+    @CalledByNative
+    private static void testDirectBufferOfInts()
+    {
+        //3 ints and 2 extra bytes that do not form a whole int
+        ByteBuffer buffer = ByteBuffer.allocateDirect(3 * 4 + 2).order(ByteOrder.nativeOrder());
+        buffer.putInt(1);
+        buffer.putInt(2);
+        buffer.putInt(3);
+        ByteBuffer res = doTestDirectBufferOfInts(buffer);
+        for(int i = 0; i < 3; ++i)
+            assertEquals(3 - i, buffer.getInt(i * 4));
+        assertNotNull(res);
+        assertEquals(2 * 4, res.capacity());
+        res.order(ByteOrder.nativeOrder());
+        for(int i = 0; i < 2; ++i)
+            assertEquals(10 + i, res.getInt(i * 4));
+    }
+
+    private static native ByteBuffer doTestDirectBufferOfInts(ByteBuffer buffer);
 
     @CalledByNative
     private static void testExceptionFromJava() {

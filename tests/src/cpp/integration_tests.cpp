@@ -26,8 +26,143 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
+#include <iterator>
+#if __cpp_lib_ranges >= 201911L
+    #include <ranges>
+#endif
 
 using namespace smjni;
+
+namespace conversion_checks
+{
+    // jstatic_cast<Dest>(Src) is well-formed
+    template<class Dest, class Src, class = void>
+    constexpr bool can_jstatic_cast = false;
+    template<class Dest, class Src>
+    constexpr bool can_jstatic_cast<Dest, Src, std::void_t<decltype(jstatic_cast<Dest>(std::declval<Src>()))>> = true;
+
+    template<class To, class From>
+    constexpr bool implicit = std::is_convertible_v<From, To>;
+    template<class To, class From>
+    constexpr bool explicit_only = std::is_constructible_v<To, From> && !std::is_convertible_v<From, To>;
+    template<class To, class From>
+    constexpr bool impossible = !std::is_constructible_v<To, From>;
+
+    // lvalue (copy) and rvalue (move) source
+    template<class To, class From>
+    constexpr bool implicit_both = implicit<To, const From &> && implicit<To, From>;
+    template<class To, class From>
+    constexpr bool explicit_only_both = explicit_only<To, const From &> && explicit_only<To, From>;
+    template<class To, class From>
+    constexpr bool impossible_both = impossible<To, const From &> && impossible<To, From>;
+
+    //
+    // Raw pointers, no library involvement
+    //
+    static_assert(implicit<jobject, jDerived>);         // real C++ inheritance from _jobject
+    static_assert(impossible<jBase, jDerived>);         // declared relation is not C++ inheritance
+    static_assert(impossible<jDerived, jobject>);
+
+    //
+    // jstatic_cast: raw pointers only, either direction of a known relation
+    //
+    static_assert(can_jstatic_cast<jDerived, jDerived>);
+    static_assert(can_jstatic_cast<jBase, jDerived>);    // declared up
+    static_assert(can_jstatic_cast<jDerived, jBase>);    // declared down
+    static_assert(can_jstatic_cast<jobject, jDerived>);  // up to Object
+    static_assert(can_jstatic_cast<jDerived, jobject>);  // down from Object
+    static_assert(can_jstatic_cast<jstring, jobject>);
+    static_assert(!can_jstatic_cast<jstring, jDerived>); // unrelated
+    static_assert(!can_jstatic_cast<jDerived, jstring>);
+    static_assert(!can_jstatic_cast<jDerived, local_java_ref<jBase>>); // refs use constructors
+
+    //
+    // Raw pointer -> auto_java_ref (the only ref kind that accepts raw pointers)
+    //
+    static_assert(implicit<auto_java_ref<jDerived>, jDerived>);
+    static_assert(implicit<auto_java_ref<jBase>, jDerived>);
+    static_assert(implicit<auto_java_ref<jobject>, jDerived>);
+    static_assert(explicit_only<auto_java_ref<jDerived>, jBase>);
+    static_assert(explicit_only<auto_java_ref<jDerived>, jobject>);
+    static_assert(impossible<auto_java_ref<jDerived>, jstring>);
+    static_assert(std::is_assignable_v<auto_java_ref<jBase> &, jDerived>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, jBase>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, jobject>);
+
+    //
+    // Owning refs never accept raw pointers (nullptr only)
+    //
+    template<template<class> class Ref>
+    constexpr bool no_raw()
+    {
+        static_assert(impossible<Ref<jDerived>, jDerived>);
+        static_assert(impossible<Ref<jBase>, jDerived>);
+        static_assert(impossible<Ref<jDerived>, jBase>);
+        static_assert(impossible<Ref<jDerived>, jobject>);
+        static_assert(implicit<Ref<jDerived>, std::nullptr_t>);
+        return true;
+    }
+    static_assert(no_raw<local_java_ref>());
+    static_assert(no_raw<global_java_ref>());
+    static_assert(no_raw<weak_java_ref>());
+
+    //
+    // Ref -> ref, every combination of reference kinds
+    //
+    template<template<class> class To, template<class> class From>
+    constexpr bool ref_to_ref()
+    {
+        static_assert(implicit_both<To<jDerived>, From<jDerived>>);        // same type
+        static_assert(implicit_both<To<jBase>, From<jDerived>>);           // declared up
+        static_assert(implicit_both<To<jobject>, From<jDerived>>);         // up to Object
+        static_assert(explicit_only_both<To<jDerived>, From<jBase>>);      // declared down
+        static_assert(explicit_only_both<To<jDerived>, From<jobject>>);    // down from Object
+        static_assert(impossible_both<To<jDerived>, From<jstring>>);       // unrelated
+        static_assert(impossible_both<To<jstring>, From<jDerived>>);
+
+        // assignment never downcasts
+        static_assert(std::is_assignable_v<To<jBase> &, const From<jDerived> &>);
+        static_assert(std::is_assignable_v<To<jBase> &, From<jDerived>>);
+        static_assert(!std::is_assignable_v<To<jDerived> &, const From<jBase> &>);
+        static_assert(!std::is_assignable_v<To<jDerived> &, From<jBase>>);
+        static_assert(!std::is_assignable_v<To<jDerived> &, const From<jobject> &>);
+        static_assert(!std::is_assignable_v<To<jDerived> &, From<jstring>>);
+        return true;
+    }
+    template<template<class> class From>
+    constexpr bool ref_from()
+    {
+        return ref_to_ref<auto_java_ref, From>() && ref_to_ref<local_java_ref, From>() &&
+               ref_to_ref<global_java_ref, From>() && ref_to_ref<weak_java_ref, From>();
+    }
+    static_assert(ref_from<auto_java_ref>());
+    static_assert(ref_from<local_java_ref>());
+    static_assert(ref_from<global_java_ref>());
+    static_assert(ref_to_ref<local_java_ref, weak_java_ref>() && ref_to_ref<global_java_ref, weak_java_ref>() &&
+                  ref_to_ref<weak_java_ref, weak_java_ref>());
+
+    //
+    // Weak -> auto is forbidden: it would pass a jweak off as a strong reference
+    //
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jBase>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jobject>, weak_java_ref<jDerived>>);
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jBase>>);
+    static_assert(impossible_both<auto_java_ref<jDerived>, weak_java_ref<jobject>>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, const weak_java_ref<jDerived> &>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jDerived> &, weak_java_ref<jDerived>>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jBase> &, const weak_java_ref<jDerived> &>);
+    static_assert(!std::is_assignable_v<auto_java_ref<jBase> &, weak_java_ref<jDerived>>);
+
+    //
+    // Built-in JNI hierarchy (arrays)
+    //
+    static_assert(implicit_both<local_java_ref<jobject>, local_java_ref<jintArray>>);
+    static_assert(explicit_only_both<local_java_ref<jintArray>, local_java_ref<jobject>>);
+    static_assert(impossible_both<local_java_ref<jintArray>, local_java_ref<jlongArray>>);
+    static_assert(implicit_both<local_java_ref<jobjectArray>, local_java_ref<jstringArray>>);
+    static_assert(explicit_only_both<local_java_ref<jstringArray>, local_java_ref<jobjectArray>>);
+}
 
 TEST_SUITE_BEGIN("integration");
 
@@ -150,6 +285,52 @@ TEST_CASE( "testCallingJava" )
     std::thread anotherThread(doTestCallingJava);
     
     anotherThread.join();
+}
+
+namespace
+{
+    // java_class<jclass> must be instantiable: its static and instance bind_native
+    // overloads would otherwise collide
+    class ClassOfClass : public java_runtime::simple_java_class<jclass>
+    {
+    public:
+        ClassOfClass(JNIEnv * env):
+            simple_java_class(env),
+            getName(env, *this, "getName")
+        {}
+
+        const java_method<jstring, jclass> getName;
+    };
+
+    jstring JNICALL staticNativeOfClass(JNIEnv *, jclass, jint)
+        { return nullptr; }
+
+    // bind_native must still accept only the exact self type for instance natives
+    template<class Func, class = void>
+    constexpr bool can_bind_native = false;
+    template<class Func>
+    constexpr bool can_bind_native<Func, std::void_t<decltype(java_class<jBase>::bind_native("x", std::declval<Func>()))>> = true;
+
+    static_assert(can_bind_native<void (JNICALL *)(JNIEnv *, jBase, jint)>);
+    static_assert(can_bind_native<void (JNICALL *)(JNIEnv *, jclass, jint)>);
+    static_assert(!can_bind_native<void (JNICALL *)(JNIEnv *, jobject, jint)>);
+    static_assert(!can_bind_native<void (JNICALL *)(JNIEnv *, jDerived, jint)>);
+}
+
+TEST_CASE( "testClassOfClass" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+
+    ClassOfClass cls(env);
+
+    auto name = cls.getName(env, java_runtime::get_class<jstring>(env));
+    CHECK(java_string_to_cpp(env, name) == "java.lang.String");
+
+    // the static overload of bind_native must still be available
+    JNINativeMethod method = ClassOfClass::bind_native("foo", staticNativeOfClass);
+    CHECK(std::string(method.name) == "foo");
+    CHECK(std::string(method.signature) == "(I)Ljava/lang/String;");
+    CHECK((void *)method.fnPtr == (void *)staticNativeOfClass);
 }
 
 
@@ -277,8 +458,82 @@ jByteBuffer JNICALL TestSimpleJNI::doTestDirectBuffer(JNIEnv * env, jclass, jByt
         std::reverse(buf.begin(), buf.end());
 
         static uint8_t bytes[] = { 1, 2 }; //this must exist forever
-        java_direct_buffer<uint8_t> ret(bytes, size_to_java(std::size(bytes)));
+        java_direct_buffer<uint8_t> ret(bytes, size_to_java_long(std::size(bytes)));
         return ret.to_java(env).release();
+
+    NATIVE_EPILOG
+    return nullptr;
+}
+
+#if __cpp_lib_ranges >= 201911L
+    static_assert(std::ranges::contiguous_range<java_direct_buffer<jint>>);
+    static_assert(std::ranges::borrowed_range<java_direct_buffer<jint>>);
+    static_assert(std::ranges::view<java_direct_buffer<jint>>);
+#endif
+
+TEST_CASE( "testDirectBufferDefault" )
+{
+    java_direct_buffer<jint> buf;
+    CHECK(buf.empty());
+    CHECK(0 == buf.size());
+    CHECK(!buf.data());
+    CHECK(buf.begin() == buf.end());
+}
+
+#if __cpp_lib_ranges >= 201911L
+
+TEST_CASE( "testDirectBufferRanges" )
+{
+    jint ints[] = { 1, 2, 3, 4 };
+    auto make = [&]() { return java_direct_buffer<jint>(ints, size_to_java_long(std::size(ints))); };
+
+    //borrowed: algorithms on a temporary return real iterators rather than std::ranges::dangling
+    auto it = std::ranges::find(make(), 3);
+    static_assert(std::is_same_v<decltype(it), jint *>);
+    CHECK(ints + 2 == it);
+
+    //view: a temporary is used directly rather than wrapped in an owning view
+    auto dropped = std::views::drop(make(), 1);
+    static_assert(std::is_same_v<decltype(dropped), std::ranges::drop_view<java_direct_buffer<jint>>>);
+    CHECK(std::ranges::equal(dropped, std::vector<jint>{2, 3, 4}));
+
+    std::vector<jint> res;
+    std::ranges::copy(make() | std::views::reverse | std::views::take(2), std::back_inserter(res));
+    CHECK(res == std::vector<jint>{4, 3});
+}
+
+#endif
+
+TEST_CASE( "testDirectBufferOfInts" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+    CHECK_NOTHROW(java_classes::get<TestSimpleJNI>().testDirectBufferOfInts(env));
+}
+
+jByteBuffer JNICALL TestSimpleJNI::doTestDirectBufferOfInts(JNIEnv * env, jclass, jByteBuffer buffer)
+{
+    NATIVE_PROLOG
+
+        //capacity is 14 bytes: the trailing 2 bytes are not part of the view
+        java_direct_buffer<jint> buf(env, buffer);
+        auto expected = {1, 2, 3};
+        CHECK(3 == buf.size());
+        CHECK(std::equal(buf.begin(), buf.end(), expected.begin(), expected.end()));
+        CHECK(1 == buf.front());
+        CHECK(3 == buf.back());
+        CHECK(3 == buf.at(2));
+        CHECK_THROWS_AS(buf.at(3), std::out_of_range);
+        std::reverse(buf.begin(), buf.end());
+
+        static jint ints[] = { 10, 11 }; //this must exist forever
+        java_direct_buffer<jint> ret(ints, size_to_java_long(std::size(ints)));
+        auto ret_java = ret.to_java(env);
+
+        java_direct_buffer<jint> round_trip(env, ret_java);
+        CHECK(ints == round_trip.data());
+        CHECK(2 == round_trip.size());
+
+        return ret_java.release();
 
     NATIVE_EPILOG
     return nullptr;
@@ -310,5 +565,179 @@ TEST_CASE( "testFloatExceptionReturn" )
     CHECK_THROWS_WITH((java_classes::get<TestSimpleJNI>().testFloatExceptionReturn(env)), "smjni::java_exception: java.lang.RuntimeException: not a double");
 }
 
+
+static bool same_object(JNIEnv * env, jobject lhs, jobject rhs)
+{
+    return env->IsSameObject(lhs, rhs) == JNI_TRUE;
+}
+
+template<template<class> class Ref>
+static void exercise_move_conversions(JNIEnv * env, const local_java_ref<jDerived> & derived)
+{
+    Ref<jDerived> source = derived;
+    jobject handle = source.c_ptr();
+
+    Ref<jBase> base = std::move(source);              // implicit up, move
+    REQUIRE(!source);
+    REQUIRE(jobject(base.c_ptr()) == handle);
+
+    Ref<jDerived> back(std::move(base));              // explicit down, move
+    REQUIRE(!base);
+    REQUIRE(jobject(back.c_ptr()) == handle);
+
+    Ref<jobject> obj = std::move(back);               // implicit up to Object, move
+    REQUIRE(!back);
+    REQUIRE(jobject(obj.c_ptr()) == handle);
+
+    Ref<jDerived> from_obj(std::move(obj));           // explicit down from Object, move
+    REQUIRE(!obj);
+    REQUIRE(jobject(from_obj.c_ptr()) == handle);
+    REQUIRE(same_object(env, from_obj.c_ptr(), derived.c_ptr()));
+}
+
+TEST_CASE( "conversions" )
+{
+    JNIEnv * env = jni_provider::get_jni();
+
+    local_java_ref<jDerived> derived = java_classes::get<Derived>().ctor(env, 42);
+    REQUIRE(derived);
+
+    SUBCASE("raw pointers")
+    {
+        jDerived raw_derived = derived.c_ptr();
+
+        jBase raw_base = jstatic_cast<jBase>(raw_derived);
+        REQUIRE(same_object(env, raw_base, raw_derived));
+        jobject raw_obj = jstatic_cast<jobject>(raw_derived);
+        REQUIRE(same_object(env, raw_obj, raw_derived));
+
+        REQUIRE(same_object(env, jstatic_cast<jDerived>(raw_base), raw_derived));
+        REQUIRE(same_object(env, jstatic_cast<jDerived>(raw_obj), raw_derived));
+
+        auto_java_ref<jBase> auto_base = raw_derived;            // raw -> auto, implicit up
+        REQUIRE(same_object(env, auto_base.c_ptr(), raw_derived));
+        auto_java_ref<jDerived> auto_derived(raw_base);          // raw -> auto, explicit down
+        REQUIRE(same_object(env, auto_derived.c_ptr(), raw_derived));
+        auto_java_ref<jDerived> auto_from_obj(raw_obj);          // raw -> auto, explicit down from Object
+        REQUIRE(same_object(env, auto_from_obj.c_ptr(), raw_derived));
+    }
+
+    SUBCASE("copy, same reference kind")
+    {
+        local_java_ref<jBase> base = derived;                    // implicit up
+        REQUIRE(same_object(env, base.c_ptr(), derived.c_ptr()));
+        local_java_ref<jobject> obj = derived;                   // implicit up to Object
+        REQUIRE(same_object(env, obj.c_ptr(), derived.c_ptr()));
+
+        local_java_ref<jDerived> from_base(base);                // explicit down
+        REQUIRE(same_object(env, from_base.c_ptr(), derived.c_ptr()));
+        REQUIRE(base);                                           // source intact
+        local_java_ref<jDerived> from_obj(obj);                  // explicit down from Object
+        REQUIRE(same_object(env, from_obj.c_ptr(), derived.c_ptr()));
+        REQUIRE(obj);
+    }
+
+    SUBCASE("copy, across reference kinds")
+    {
+        global_java_ref<jBase> global_base = derived;            // local -> global, up
+        REQUIRE(same_object(env, global_base.c_ptr(), derived.c_ptr()));
+        local_java_ref<jDerived> local_from_global(global_base); // global -> local, down
+        REQUIRE(same_object(env, local_from_global.c_ptr(), derived.c_ptr()));
+        global_java_ref<jDerived> global_from_global(global_base); // global -> global, down
+        REQUIRE(same_object(env, global_from_global.c_ptr(), derived.c_ptr()));
+
+        weak_java_ref<jBase> weak_base = derived;                // local -> weak, up
+        REQUIRE(same_object(env, weak_base.c_ptr(), derived.c_ptr()));
+        local_java_ref<jDerived> local_from_weak(weak_base);     // weak -> local, down
+        REQUIRE(same_object(env, local_from_weak.c_ptr(), derived.c_ptr()));
+        weak_java_ref<jDerived> weak_from_weak(weak_base);       // weak -> weak, down
+        REQUIRE(same_object(env, weak_from_weak.c_ptr(), derived.c_ptr()));
+
+        auto_java_ref<jBase> auto_base = derived;                // local -> auto, up
+        REQUIRE(same_object(env, auto_base.c_ptr(), derived.c_ptr()));
+        local_java_ref<jDerived> local_from_auto(auto_base);     // auto -> local, down
+        REQUIRE(same_object(env, local_from_auto.c_ptr(), derived.c_ptr()));
+
+        REQUIRE(global_base);
+        REQUIRE(weak_base);
+        REQUIRE(auto_base);
+    }
+
+    SUBCASE("move, local")  { exercise_move_conversions<local_java_ref>(env, derived); }
+    SUBCASE("move, global") { exercise_move_conversions<global_java_ref>(env, derived); }
+    SUBCASE("move, weak")   { exercise_move_conversions<weak_java_ref>(env, derived); }
+    SUBCASE("move, auto")   { exercise_move_conversions<auto_java_ref>(env, derived); }
+
+    SUBCASE("assignment")
+    {
+        local_java_ref<jBase> base;
+        base = derived;                                          // converting copy-assign, up
+        REQUIRE(same_object(env, base.c_ptr(), derived.c_ptr()));
+
+        local_java_ref<jDerived> source = derived;
+        jobject handle = source.c_ptr();
+        local_java_ref<jBase> moved_to;
+        moved_to = std::move(source);                            // converting move-assign, up
+        REQUIRE(!source);
+        REQUIRE(jobject(moved_to.c_ptr()) == handle);
+
+        global_java_ref<jBase> global_base;
+        global_base = derived;                                   // converting copy-assign across kinds
+        REQUIRE(same_object(env, global_base.c_ptr(), derived.c_ptr()));
+
+        auto_java_ref<jBase> auto_base;
+        auto_base = derived.c_ptr();                             // raw -> auto assign, up
+        REQUIRE(same_object(env, auto_base.c_ptr(), derived.c_ptr()));
+    }
+
+    SUBCASE("null")
+    {
+        local_java_ref<jBase> null_base;
+        local_java_ref<jDerived> local_null(null_base);
+        REQUIRE(!local_null);
+        global_java_ref<jDerived> global_null(null_base);
+        REQUIRE(!global_null);
+        weak_java_ref<jDerived> weak_null(null_base);
+        REQUIRE(!weak_null);
+        local_java_ref<jDerived> moved_null(std::move(null_base));
+        REQUIRE(!moved_null);
+        REQUIRE(!jstatic_cast<jDerived>(jobject(nullptr)));
+    }
+
+    SUBCASE("dynamic")
+    {
+        const auto & base_class = java_classes::get<Base>();
+        const auto & derived_class = java_classes::get<Derived>();
+        const auto & enum_class = java_classes::get<AnEnum>();
+
+        local_java_ref<jobject> obj = derived;
+        local_java_ref<jBase> base = derived;
+
+        auto from_obj = jdynamic_cast(env, derived_class, obj);           // down from Object
+        REQUIRE(same_object(env, from_obj.c_ptr(), derived.c_ptr()));
+        auto from_base = jdynamic_cast(env, derived_class, base);         // declared down
+        REQUIRE(same_object(env, from_base.c_ptr(), derived.c_ptr()));
+        auto up = jdynamic_cast(env, base_class, derived);                // declared up
+        REQUIRE(same_object(env, up.c_ptr(), derived.c_ptr()));
+        auto identity = jdynamic_cast(env, derived_class, derived);       // same type
+        REQUIRE(same_object(env, identity.c_ptr(), derived.c_ptr()));
+        REQUIRE(obj);                                                     // sources intact
+        REQUIRE(base);
+
+        global_java_ref<jBase> global_base = derived;                     // other source kinds
+        REQUIRE(same_object(env, jdynamic_cast(env, derived_class, global_base).c_ptr(), derived.c_ptr()));
+        auto_java_ref<jBase> auto_base = derived;
+        REQUIRE(same_object(env, jdynamic_cast(env, derived_class, auto_base).c_ptr(), derived.c_ptr()));
+
+        REQUIRE(!jdynamic_cast(env, enum_class, obj));                    // wrong runtime type
+        REQUIRE(!jdynamic_cast(env, enum_class, base));                   // cross-cast, wrong runtime type
+
+        local_java_ref<jAnEnum> mislabeled(obj);                          // deliberately wrong unchecked downcast
+        auto cross = jdynamic_cast(env, derived_class, mislabeled);       // cross-cast, right runtime type
+        REQUIRE(same_object(env, cross.c_ptr(), derived.c_ptr()));
+
+        REQUIRE(!jdynamic_cast(env, derived_class, local_java_ref<jBase>())); // null
+    }
+}
 
 TEST_SUITE_END();
